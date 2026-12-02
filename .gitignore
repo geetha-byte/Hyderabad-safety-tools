@@ -31,3 +31,13 @@ dist-ssr
 *.sln
 *.sw?
 .env
+
+# Environment variables and secrets
+.env*
+!.env.example
+
+# Local backup and editor recovery files
+*.backup
+*.save
+*.audit-backup
+*.transaction-backup
