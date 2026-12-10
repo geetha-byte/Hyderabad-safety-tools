@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { ProductDescriptionEditor } from "@/components/admin/ProductDescriptionEditor";
 
 const blank: ProductInput = {
   name: "", sku: "", category: "ppe", brand: "", description: "", price: 0, salePrice: null, gstRate: 18,
@@ -201,7 +202,35 @@ set("category", createdSlug);
     </div>
   )}
 </div>
-        <div className="space-y-2 sm:col-span-2"><Label htmlFor="description">Description</Label><Textarea id="description" required minLength={10} rows={4} value={form.description} onChange={(e) => set("description", e.target.value)} className="rounded-none bg-background" /></div>
+        <div className="space-y-2 sm:col-span-2">
+          <Label htmlFor="description">Product Description</Label>
+          <ProductDescriptionEditor
+            value={form.description}
+            onChange={(value) => set("description", value)}
+            onUploadImage={async (file) => {
+              const base64 = await new Promise<string>((resolve, reject) => {
+                const reader = new FileReader();
+                reader.onload = () => {
+                  const result = reader.result;
+                  if (typeof result !== "string") {
+                    reject(new Error("Could not read image."));
+                    return;
+                  }
+                  resolve(result.split(",")[1] ?? "");
+                };
+                reader.onerror = () => reject(new Error("Could not read image."));
+                reader.readAsDataURL(file);
+              });
+              const result = await uploadLocalProductImage({
+                data: {
+                  mimeType: file.type as "image/jpeg" | "image/png" | "image/webp",
+                  base64,
+                },
+              });
+              return result.path;
+            }}
+          />
+        </div>
         <label className="flex items-center gap-3 text-sm font-semibold sm:col-span-2"><input type="checkbox" checked={form.priceOnRequest ?? false} onChange={(e) => { set("priceOnRequest", e.target.checked); if (e.target.checked) set("salePrice", null); }} />Price on request</label>
         <div className="space-y-2"><Label htmlFor="price">Regular price (₹)</Label><Input id="price" type="number" min="0" step="0.01" required disabled={form.priceOnRequest} value={form.price} onChange={(e) => set("price", e.target.valueAsNumber || 0)} className={field} /></div>
         <div className="space-y-2"><Label htmlFor="sale-price">Sale price (₹, optional)</Label><Input id="sale-price" type="number" min="0" step="0.01" disabled={form.priceOnRequest} value={form.salePrice ?? ""} onChange={(e) => set("salePrice", e.target.value === "" ? null : e.target.valueAsNumber)} className={field} /></div>
