@@ -60,6 +60,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
+      { name: "google-site-verification", content: "xeYbNJyRGA4qxw0iO1lp-mIWkLziEPhoHGn_Dp3qLqc" },
       { title: "Hyderabad Safety Tools – Industrial Safety Equipment" },
       { name: "description", content: "Premium PPE, fire safety and industrial safety equipment across India." },
       { property: "og:title", content: "Hyderabad Safety Tools – Industrial Safety Equipment" },

@@ -12,13 +12,24 @@ import { useSuspenseQuery } from "@tanstack/react-query";
 import { productsQueryOptions } from "@/lib/products";
 
 export const Route = createFileRoute("/")({
-  head: () => ({ meta: [
-    { title: "Hyderabad Safety Tools – PPE, Fire Safety & Industrial Safety Equipment" },
-    { name: "description", content: "Shop premium PPE, fire safety, safety shoes and industrial safety tools. Bulk orders welcome, delivery across India." },
-    { property: "og:title", content: "Hyderabad Safety Tools – Your Complete Partner in Industrial Safety" },
-    { property: "og:description", content: "Premium safety equipment, industrial protection and workplace solutions." },
-    { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary_large_image" },
-  ] }),
+  head: () => ({
+    meta: [
+      { title: "Safety Equipment Supplier in Hyderabad | Manoj Enterprises" },
+      { name: "description", content: "Buy PPE, fire extinguishers, safety shoes and industrial safety equipment from Manoj Enterprises, Hyderabad. Bulk orders and delivery across India." },
+      { property: "og:title", content: "Manoj Enterprises – Safety Equipment Supplier in Hyderabad" },
+      { property: "og:description", content: "Explore PPE, fire safety equipment, safety shoes and industrial safety products. Serving businesses across India." },
+      { property: "og:type", content: "website" },
+      { property: "og:url", content: "https://manojenterprises.shop/" },
+      { property: "og:image", content: "https://manojenterprises.shop/images/manoj-enterprises-logo.png" },
+      { property: "og:image:width", content: "1125" },
+      { property: "og:image:height", content: "623" },
+      { name: "twitter:card", content: "summary_large_image" },
+      { name: "twitter:image", content: "https://manojenterprises.shop/images/manoj-enterprises-logo.png" },
+    ],
+    links: [
+      { rel: "canonical", href: "https://manojenterprises.shop/" },
+    ],
+  }),
   component: Home,
 });
 

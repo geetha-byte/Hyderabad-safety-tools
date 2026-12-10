@@ -11,7 +11,8 @@ export type Product = {
   sizes?: string[]; material: string; colour: string; features: string[];
   addedDays: number; sold: number;
   featured?: boolean; isDemo?: boolean; imagePaths?: string[];
-  priceOnRequest?: boolean;
+  priceOnRequest?: boolean; isPublished?: boolean;
+  createdAt?: Date | string; updatedAt?: Date | string;
 };
 export const categories: Category[] = [
   { slug: "ppe", name: "Personal Protective Equipment", description: "Complete PPE kits for every worksite.", image: hero, subs: ["PPE Kits", "Coveralls", "Hi-Vis Vests"] },

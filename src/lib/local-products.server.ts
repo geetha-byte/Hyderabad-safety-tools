@@ -28,6 +28,8 @@ type LocalProductRow = {
   price_on_request: boolean;
   gst_rate: string | number;
   is_published: boolean;
+  created_at: Date | string;
+  updated_at: Date | string;
 };
 
 function mapLocalProduct(row: LocalProductRow): Product {
@@ -53,6 +55,9 @@ function mapLocalProduct(row: LocalProductRow): Product {
     sold: row.sold,
     featured: row.featured,
     isDemo: row.is_demo,
+    isPublished: row.is_published,
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
     imagePaths: row.images,
   };
 }
@@ -151,16 +156,43 @@ if (data.id) {
       INSERT INTO public.products (
         slug, name, sku, category, brand, description, price, gst_rate,
         price_on_request, sale_price, images, stock, sizes, material,
-        colour, features, added_days, sold, featured, is_demo, updated_at
+        colour, features, added_days, sold, featured, is_demo, is_published, updated_at
       ) VALUES (
         ${values.slug}, ${values.name}, ${values.sku}, ${values.category},
         ${values.brand}, ${values.description}, ${values.price}, ${values.gst_rate},
         ${values.price_on_request}, ${values.sale_price}, ${values.images},
         ${values.stock}, ${values.sizes}, ${values.material}, ${values.colour},
         ${values.features}, ${values.added_days}, ${values.sold},
-        ${values.featured}, ${values.is_demo}, ${values.updated_at}
+        ${values.featured}, ${values.is_demo}, false, ${values.updated_at}
       )
     `;
+  }
+
+  return { success: true };
+}
+
+
+export async function setLocalProductPublished(input: {
+  id: string;
+  isPublished: boolean;
+}) {
+  await requireLocalAdmin();
+
+  const data = z.object({
+    id: z.string().uuid(),
+    isPublished: z.boolean(),
+  }).parse(input);
+
+  const result = await localDb`
+    UPDATE public.products
+    SET is_published = ${data.isPublished},
+        updated_at = NOW()
+    WHERE id = ${data.id}
+    RETURNING id
+  `;
+
+  if (result.length === 0) {
+    throw new Error("Product not found");
   }
 
   return { success: true };
@@ -212,14 +244,14 @@ const preview = parseProductCsv(csv, activeCategories);
         INSERT INTO public.products (
           slug, name, sku, category, brand, description, price, gst_rate,
 price_on_request, sale_price, images, stock, sizes, material,
-          colour, features, added_days, sold, featured, is_demo, updated_at
+          colour, features, added_days, sold, featured, is_demo, is_published, updated_at
         ) VALUES (
           ${slugify(data.slug || data.name)}, ${data.name}, ${data.sku},
           ${data.category}, ${data.brand}, ${data.description}, ${data.price}, ${data.gstRate},
 ${data.priceOnRequest ?? false}, ${data.salePrice}, ${data.images},
           ${data.stock}, ${data.sizes}, ${data.material}, ${data.colour},
           ${data.features}, ${data.addedDays}, ${data.sold}, ${data.featured},
-          false, NOW()
+          false, false, NOW()
         )
       `;
     }

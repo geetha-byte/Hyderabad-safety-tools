@@ -3,7 +3,8 @@ import { getCookie, setCookie, deleteCookie } from "@tanstack/start-server-core"
 import { localDb } from "./local-db.server";
 
 const SESSION_COOKIE = "shiva_session";
-const SESSION_DURATION_SECONDS = 7 * 24 * 60 * 60;
+const SESSION_DURATION_SECONDS = 12 * 60 * 60;
+const SESSION_IDLE_TIMEOUT_SECONDS = 30 * 60;
 
 function hashToken(token: string): string {
   return createHash("sha256").update(token).digest("hex");
@@ -49,6 +50,8 @@ export async function getLocalSession() {
     JOIN public.users u ON u.id = s.user_id
     WHERE s.token_hash = ${tokenHash}
       AND s.expires_at > NOW()
+      AND s.created_at > NOW() - (${SESSION_DURATION_SECONDS} * INTERVAL '1 second')
+      AND s.last_activity_at > NOW() - (${SESSION_IDLE_TIMEOUT_SECONDS} * INTERVAL '1 second')
       AND u.is_active = TRUE
       AND u.email_verified = TRUE
     LIMIT 1
@@ -57,6 +60,10 @@ export async function getLocalSession() {
   const session = sessions[0];
 
   if (!session) {
+    await localDb`
+      DELETE FROM public.sessions
+      WHERE token_hash = ${tokenHash}
+    `;
     deleteCookie(SESSION_COOKIE, { path: "/" });
     return null;
   }

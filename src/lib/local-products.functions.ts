@@ -10,6 +10,7 @@ import {
   listLocalAdminProducts as listLocalAdminProductsService,
   saveLocalProduct as saveProductService,
   deleteLocalProduct as deleteProductService,
+  setLocalProductPublished as setProductPublishedService,
   importLocalProductCsv as importCsvService,
 } from "./local-products.server";
 import { productInput } from "./product-input";
@@ -37,6 +38,17 @@ export const deleteLocalProduct = createServerFn({ method: "POST" })
   .inputValidator((input: unknown) => idSchema.parse(input))
   .handler(async ({ data }) => {
     return await deleteProductService(data);
+  });
+
+export const setLocalProductPublished = createServerFn({ method: "POST" })
+  .inputValidator((input: unknown) =>
+    z.object({
+      id: z.string().uuid(),
+      isPublished: z.boolean(),
+    }).parse(input)
+  )
+  .handler(async ({ data }) => {
+    return await setProductPublishedService(data);
   });
 
 export const importLocalProductCsv = createServerFn({ method: "POST" })

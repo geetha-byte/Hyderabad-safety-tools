@@ -24,7 +24,7 @@ export const Route = createFileRoute("/auth")({
 function AuthPage() {
   const { redirect } = Route.useSearch();
   const navigate = useNavigate();
-  const [email, setEmail] = useState("manojenterprisesinfo@gmail.com");
+  const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
@@ -63,7 +63,7 @@ async function signIn(event: FormEvent) {
           <p className="mt-3 text-sm text-muted-foreground">Manage the products shown on your storefront.</p>
         </div>
         <form onSubmit={signIn} className="space-y-5 border border-border bg-card p-6 shadow-lift sm:p-8">
-          <div className="space-y-2"><Label htmlFor="email">Admin email</Label><Input id="email" type="email" autoComplete="username" required value={email} onChange={(event) => setEmail(event.target.value)} className="h-12 rounded-none bg-background" /></div>
+          <div className="space-y-2"><Label htmlFor="email">Admin email</Label><Input id="email" type="email" autoComplete="off" required value={email} onChange={(event) => setEmail(event.target.value)} className="h-12 rounded-none bg-background" /></div>
           <div className="space-y-2"><Label htmlFor="password">Password</Label><Input id="password" type="password" autoComplete="current-password" required value={password} onChange={(event) => setPassword(event.target.value)} className="h-12 rounded-none bg-background" /></div>
           {error && <p role="alert" className="border border-destructive/40 bg-destructive/10 p-3 text-sm text-destructive">{error}</p>}
           <Button type="submit" disabled={loading} className="h-12 w-full rounded-none bg-accent font-bold text-accent-foreground hover:bg-accent/90"><LockKeyhole />{loading ? "Signing in…" : "Sign in to product manager"}</Button>

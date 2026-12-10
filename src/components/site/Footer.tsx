@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router";
-import { Mail, MessageCircle, Phone } from "lucide-react";
+import { Mail, MessageCircle, Phone, MapPin } from "lucide-react";
 import { categories } from "@/lib/catalog";
 import { WHATSAPP } from "@/lib/store";
 import { Logo } from "./Header";
@@ -19,11 +19,12 @@ export function Footer() {
           <li><Link to="/policies" search={{ p: "terms" }} className="hover:text-accent">Terms & Conditions</Link></li>
           <li><Link to="/quote" className="hover:text-accent">Bulk Quote</Link></li></ul></div>
         <div><h3 className="mb-4 font-bold">Contact</h3><ul className="space-y-3 text-sm opacity-80">
-          <li className="flex gap-2"><Phone className="h-4 w-4" /> +91 00000 00000</li>
-          <li className="flex gap-2"><Mail className="h-4 w-4" /> <a href="mailto:sales@example.com">sales@example.com</a></li>
+          <li className="flex gap-2"><MapPin className="h-4 w-4 shrink-0" /> <span>P&T Colony, Pillar No. 102, Opp: Tirumala Bank, Medipally, Medchal-Malkajgiri (Dist), Telangana – 500098</span></li>
+          <li className="flex gap-2"><Phone className="h-4 w-4 shrink-0" /> <a href="tel:+918978433246">+91 8978433246</a></li>
+          <li className="flex gap-2"><Mail className="h-4 w-4 shrink-0" /> <a href="mailto:manojenterprisesinfo@gmail.com">manojenterprisesinfo@gmail.com</a></li>
           <li><a href={WHATSAPP} target="_blank" rel="noreferrer" className="flex gap-2 hover:text-accent"><MessageCircle className="h-4 w-4" /> Chat on WhatsApp</a></li></ul></div>
       </div>
-      <div className="border-t border-navy-deep-foreground/15 px-4 py-5 text-center text-xs opacity-60">© {new Date().getFullYear()} HyderabadSafetyTools.com · Product listings shown are demo content.</div>
+      <div className="border-t border-navy-deep-foreground/15 px-4 py-5 text-center text-xs opacity-60">© {new Date().getFullYear()} Manoj Enterprises · Product listings shown are demo content.</div>
     </footer>
   );
 }

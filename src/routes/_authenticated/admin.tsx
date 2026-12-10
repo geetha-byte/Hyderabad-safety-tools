@@ -2,9 +2,9 @@ import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { Boxes, Edit, ExternalLink, FileUp, LoaderCircle, LogOut, PackagePlus, ShieldCheck, Trash2, Users } from "lucide-react";
+import { Boxes, Edit, ExternalLink, FileUp, LoaderCircle, LogOut, PackagePlus, ShieldCheck, Trash2, Users, Eye, EyeOff } from "lucide-react";
 import { toast } from "sonner";
-import { deleteLocalProduct, listLocalAdminProducts } from "@/lib/local-products.functions";
+import { deleteLocalProduct, listLocalAdminProducts, setLocalProductPublished } from "@/lib/local-products.functions";
 import {
   listLocalAdminCategories,
   createLocalCategoryFn,
@@ -40,6 +40,7 @@ const changeCategoryStatus = useServerFn(setLocalCategoryStatusFn);
 const removeCategory = useServerFn(deleteLocalCategoryFn);
   const fetchCategories = useServerFn(listLocalAdminCategories);
   const removeProduct = useServerFn(deleteLocalProduct);
+  const changeProductPublication = useServerFn(setLocalProductPublished);
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const { data: products, isLoading, error } = useQuery({ queryKey: ["admin-products"], queryFn: () => fetchProducts() });
@@ -53,6 +54,7 @@ const removeCategory = useServerFn(deleteLocalCategoryFn);
 });
   const [editor, setEditor] = useState<{ product: Product | null } | null>(null);
   const [deleting, setDeleting] = useState(false);
+  const [updatingPublication, setUpdatingPublication] = useState<string | null>(null);
   const [importOpen, setImportOpen] = useState(false);
   const [categoryDialogOpen, setCategoryDialogOpen] = useState(false);
 const [editingCategory, setEditingCategory] = useState<{
@@ -67,6 +69,8 @@ const [categoriesExpanded, setCategoriesExpanded] = useState(false);
 const [productSearch, setProductSearch] = useState("");
 const [categoryFilter, setCategoryFilter] = useState("all");
 const [stockFilter, setStockFilter] = useState("all");
+const [productSort, setProductSort] = useState<"recently-edited" | "recently-added">("recently-added");
+const [productPage, setProductPage] = useState(1);
   const filteredProducts = (products ?? []).filter((product) => {
     const search = productSearch.trim().toLowerCase();
 
@@ -84,7 +88,21 @@ const [stockFilter, setStockFilter] = useState("all");
       (stockFilter === "in-stock" ? product.stock > 0 : product.stock <= 0);
 
     return matchesSearch && matchesCategory && matchesStock;
+  }).sort((a, b) => {
+    const dateA = new Date(String(productSort === "recently-edited" ? a.updatedAt ?? "" : a.createdAt ?? "")).getTime() || 0;
+    const dateB = new Date(String(productSort === "recently-edited" ? b.updatedAt ?? "" : b.createdAt ?? "")).getTime() || 0;
+    return dateB - dateA;
   });
+  const pageSize = 10;
+  const totalPages = Math.ceil(filteredProducts.length / pageSize);
+  const currentPage = Math.min(productPage, totalPages || 1);
+  const paginatedProducts = filteredProducts.slice(
+    (currentPage - 1) * pageSize,
+    currentPage * pageSize,
+  );
+  const firstProduct = filteredProducts.length === 0 ? 0 : (currentPage - 1) * pageSize + 1;
+  const lastProduct = Math.min(currentPage * pageSize, filteredProducts.length);
+
   async function signOut() {
   await queryClient.cancelQueries();
   queryClient.clear();
@@ -100,6 +118,33 @@ const [stockFilter, setStockFilter] = useState("all");
     } catch (deleteError) {
       toast.error(deleteError instanceof Error ? deleteError.message : "Could not delete product");
     } finally { setDeleting(false); }
+  }
+
+  async function toggleProductPublication(product: Product) {
+    const isPublished = !Boolean(product.isPublished);
+    setUpdatingPublication(product.id);
+    try {
+      await changeProductPublication({
+        data: { id: product.id, isPublished },
+      });
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["products"] }),
+        queryClient.invalidateQueries({ queryKey: ["admin-products"] }),
+      ]);
+      toast.success(
+        isPublished
+          ? "Product published successfully"
+          : "Product moved to Draft",
+      );
+    } catch (publicationError) {
+      toast.error(
+        publicationError instanceof Error
+          ? publicationError.message
+          : "Could not update product status",
+      );
+    } finally {
+      setUpdatingPublication(null);
+    }
   }
     function openNewCategory() {
     setEditingCategory(null);
@@ -270,18 +315,18 @@ const [stockFilter, setStockFilter] = useState("all");
               </div>
        )}
             </section>
-                          <div className="mt-8 grid gap-3 md:grid-cols-3">
+                          <div className="mt-8 grid gap-3 md:grid-cols-4">
               <input
                 type="search"
                 value={productSearch}
-                onChange={(event) => setProductSearch(event.target.value)}
+                onChange={(event) => { setProductSearch(event.target.value); setProductPage(1); }}
                 placeholder="Search name, SKU or brand..."
                 className="w-full border border-border bg-card px-4 py-3 text-sm"
               />
 
               <select
                 value={categoryFilter}
-                onChange={(event) => setCategoryFilter(event.target.value)}
+                onChange={(event) => { setCategoryFilter(event.target.value); setProductPage(1); }}
                 className="w-full border border-border bg-card px-4 py-3 text-sm"
               >
                 <option value="all">All categories</option>
@@ -294,23 +339,69 @@ const [stockFilter, setStockFilter] = useState("all");
 
               <select
                 value={stockFilter}
-                onChange={(event) => setStockFilter(event.target.value)}
+                onChange={(event) => { setStockFilter(event.target.value); setProductPage(1); }}
                 className="w-full border border-border bg-card px-4 py-3 text-sm"
               >
                 <option value="all">All stock statuses</option>
                 <option value="in-stock">In stock</option>
                 <option value="out-of-stock">Out of stock</option>
               </select>
+
+              <select
+                value={productSort}
+                onChange={(event) => { setProductSort(event.target.value as "recently-edited" | "recently-added"); setProductPage(1); }}
+                className="w-full border border-border bg-card px-4 py-3 text-sm"
+                aria-label="Sort products"
+              >
+                <option value="recently-added">Recently Added</option>
+                <option value="recently-edited">Recently Edited</option>
+              </select>
             </div>
        <div className="mt-8 overflow-hidden border border-border bg-card">
               <div className="hidden grid-cols-[80px_1fr_140px_100px_110px] gap-4 border-b border-border px-5 py-3 text-xs font-bold uppercase tracking-wider text-muted-foreground md:grid"><span>Photo</span><span>Product</span><span>Price</span><span>Stock</span><span>Actions</span></div>
-              <div className="divide-y divide-border">{filteredProducts.map((product) => <div key={product.id} className="grid gap-4 p-5 md:grid-cols-[80px_1fr_140px_100px_110px] md:items-center">
+              <div className="divide-y divide-border">{paginatedProducts.map((product) => <div key={product.id} className="grid gap-4 p-5 md:grid-cols-[80px_1fr_140px_100px_190px] md:items-center">
                 <img src={product.images[0]} alt="" className="h-20 w-20 bg-product-surface object-contain p-2" />
-                <div><Link to="/product/$slug" params={{ slug: product.slug }} target="_blank" className="font-bold hover:text-accent">{product.name}</Link><p className="mt-1 text-xs text-muted-foreground">{product.sku} · {product.brand}{product.isDemo ? " · Sample" : ""}</p></div>
+                <div><Link to="/product/$slug" params={{ slug: product.slug }} target="_blank" className="font-bold hover:text-accent">{product.name}</Link><p className="mt-1 text-xs text-muted-foreground">{product.sku} · {product.brand}{product.isDemo ? " · Sample" : ""}</p><span className={`mt-2 inline-block px-2 py-1 text-xs font-semibold ${product.isPublished ? "bg-green-100 text-green-800" : "bg-amber-100 text-amber-800"}`}>{product.isPublished ? "Published" : "Draft"}</span></div>
                 <p className="font-semibold">{productPriceLabel(product)}</p><p className={product.priceOnRequest ? "text-muted-foreground" : product.stock > 0 ? "text-success" : "text-destructive"}>{product.priceOnRequest ? "Confirm stock" : `${product.stock} in stock`}</p>
-                <div className="flex gap-1"><Button variant="ghost" size="icon" aria-label={`Edit ${product.name}`} onClick={() => setEditor({ product })}><Edit /></Button><AlertDialog><AlertDialogTrigger asChild><Button variant="ghost" size="icon" aria-label={`Delete ${product.name}`} className="text-destructive"><Trash2 /></Button></AlertDialogTrigger><AlertDialogContent className="rounded-none"><AlertDialogHeader><AlertDialogTitle>Delete this product?</AlertDialogTitle><AlertDialogDescription>“{product.name}” will be removed from the storefront. This cannot be undone.</AlertDialogDescription></AlertDialogHeader><AlertDialogFooter><AlertDialogCancel className="rounded-none">Cancel</AlertDialogCancel><AlertDialogAction disabled={deleting} onClick={() => confirmDelete(product.id)} className="rounded-none bg-destructive text-destructive-foreground hover:bg-destructive/90">Delete product</AlertDialogAction></AlertDialogFooter></AlertDialogContent></AlertDialog></div>
+                <div className="flex flex-wrap items-center gap-1"><Button variant="outline" size="sm" className="h-8 px-2 text-xs" disabled={updatingPublication === product.id} onClick={() => toggleProductPublication(product)}>{product.isPublished ? <><EyeOff className="mr-1 h-3 w-3" />Draft</> : <><Eye className="mr-1 h-3 w-3" />Publish</>}</Button><Button variant="ghost" size="icon" aria-label={`Edit ${product.name}`} onClick={() => setEditor({ product })}><Edit /></Button><AlertDialog><AlertDialogTrigger asChild><Button variant="ghost" size="icon" aria-label={`Delete ${product.name}`} className="text-destructive"><Trash2 /></Button></AlertDialogTrigger><AlertDialogContent className="rounded-none"><AlertDialogHeader><AlertDialogTitle>Delete this product?</AlertDialogTitle><AlertDialogDescription>“{product.name}” will be removed from the storefront. This cannot be undone.</AlertDialogDescription></AlertDialogHeader><AlertDialogFooter><AlertDialogCancel className="rounded-none">Cancel</AlertDialogCancel><AlertDialogAction disabled={deleting} onClick={() => confirmDelete(product.id)} className="rounded-none bg-destructive text-destructive-foreground hover:bg-destructive/90">Delete product</AlertDialogAction></AlertDialogFooter></AlertDialogContent></AlertDialog></div>
               </div>)}</div>
               {filteredProducts.length === 0 && <p className="p-12 text-center text-muted-foreground">No products yet. Add your first product to show it on the storefront.</p>}
+              {filteredProducts.length > 0 && (
+                <div className="flex flex-col gap-4 border-t border-border p-4 sm:flex-row sm:items-center sm:justify-between">
+                  <p className="text-sm text-muted-foreground">
+                    Showing {firstProduct}–{lastProduct} of {filteredProducts.length} products
+                  </p>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      disabled={currentPage === 1}
+                      onClick={() => setProductPage(currentPage - 1)}
+                      className="border border-border px-3 py-2 text-sm disabled:cursor-not-allowed disabled:opacity-40"
+                    >
+                      Previous
+                    </button>
+                    {Array.from({ length: totalPages }, (_, index) => index + 1).map((page) => (
+                      <button
+                        key={page}
+                        type="button"
+                        aria-current={currentPage === page ? "page" : undefined}
+                        onClick={() => setProductPage(page)}
+                        className={`min-w-9 border px-3 py-2 text-sm ${currentPage === page ? "border-primary bg-primary text-primary-foreground" : "border-border hover:bg-muted"}`}
+                      >
+                        {page}
+                      </button>
+                    ))}
+                    <button
+                      type="button"
+                      disabled={currentPage === totalPages}
+                      onClick={() => setProductPage(currentPage + 1)}
+                      className="border border-border px-3 py-2 text-sm disabled:cursor-not-allowed disabled:opacity-40"
+                    >
+                      Next
+                    </button>
+                  </div>
+                </div>
+              )}
             </div>
           </>
         )}
