@@ -24,10 +24,12 @@ export function ProductForm({
   product,
   onClose,
   categories,
+  brands,
 }: {
   product: Product | null;
   onClose: () => void;
   categories: { slug: string; name: string }[];
+  brands: string[];
 }) {
   const [form, setForm] = useState<ProductInput>(() => product ? {
     id: product.id, slug: product.slug, name: product.name, sku: product.sku, category: product.category,
@@ -41,7 +43,9 @@ export function ProductForm({
   const [featureText, setFeatureText] = useState((product?.features ?? []).join(", "));
   const [busy, setBusy] = useState(false);
   const [categoryOpen, setCategoryOpen] = useState(false);
-const [newCategoryName, setNewCategoryName] = useState("");
+  const [brandOpen, setBrandOpen] = useState(false);
+  const [newBrandName, setNewBrandName] = useState("");
+  const [newCategoryName, setNewCategoryName] = useState("");
 const [newCategoryDescription, setNewCategoryDescription] = useState("");
 const [categoryBusy, setCategoryBusy] = useState(false);
   const save = useServerFn(saveLocalProduct);
@@ -49,6 +53,24 @@ const [categoryBusy, setCategoryBusy] = useState(false);
   const queryClient = useQueryClient();
 
   const set = <K extends keyof ProductInput>(key: K, value: ProductInput[K]) => setForm((current) => ({ ...current, [key]: value }));
+
+  const brandOptions = [...new Set([...brands, form.brand].map((brand) => brand.trim()).filter(Boolean))]
+    .sort((a, b) => a.localeCompare(b));
+
+  function handleAddBrand() {
+    const brand = newBrandName.trim();
+
+    if (brand.length < 2) {
+      toast.error("Brand name must be at least 2 characters.");
+      return;
+    }
+
+    set("brand", brand);
+    setNewBrandName("");
+    setBrandOpen(false);
+    toast.success("Brand selected. Save the product to keep it.");
+  }
+
   async function handleCreateCategory() {
   if (newCategoryName.trim().length < 2) {
     toast.error("Category name must be at least 2 characters.");
@@ -151,7 +173,49 @@ set("category", createdSlug);
       <div className="grid gap-5 sm:grid-cols-2">
         <div className="space-y-2 sm:col-span-2"><Label htmlFor="product-name">Product name</Label><Input id="product-name" required minLength={2} value={form.name} onChange={(e) => set("name", e.target.value)} className={field} /></div>
         <div className="space-y-2"><Label htmlFor="sku">SKU</Label><Input id="sku" required value={form.sku} onChange={(e) => set("sku", e.target.value)} className={field} placeholder="e.g. HST-FE-001" /></div>
-        <div className="space-y-2"><Label htmlFor="brand">Brand</Label><Input id="brand" required value={form.brand} onChange={(e) => set("brand", e.target.value)} className={field} /></div>
+        <div className="space-y-2">
+          <Label htmlFor="brand">Brand</Label>
+          <select
+            id="brand"
+            required
+            value={form.brand}
+            onChange={(e) => set("brand", e.target.value)}
+            className="h-11 w-full rounded-none border border-input bg-background px-3 text-sm"
+          >
+            <option value="" disabled>Select a brand</option>
+            {brandOptions.map((brand) => (
+              <option key={brand} value={brand}>{brand}</option>
+            ))}
+          </select>
+
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => setBrandOpen((open) => !open)}
+          >
+            {brandOpen ? "Cancel Add Brand" : "+ Add New Brand"}
+          </Button>
+
+          {brandOpen && (
+            <div className="flex gap-2 border border-border p-3">
+              <Input
+                placeholder="Enter new brand name"
+                value={newBrandName}
+                onChange={(e) => setNewBrandName(e.target.value)}
+                maxLength={100}
+                className={field}
+              />
+              <Button
+                type="button"
+                disabled={newBrandName.trim().length < 2}
+                onClick={handleAddBrand}
+              >
+                Add Brand
+              </Button>
+            </div>
+          )}
+        </div>
         <div className="space-y-2 sm:col-span-2">
   <Label htmlFor="category">Category</Label>
   <select

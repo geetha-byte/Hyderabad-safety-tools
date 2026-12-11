@@ -418,6 +418,7 @@ const [productPage, setProductPage] = useState(1);
               product={editor.product}
               onClose={() => setEditor(null)}
               categories={categories.filter((category) => category.is_active)}
+              brands={[...new Set((products ?? []).map((item) => item.brand.trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b))}
             />
           )}
         </DialogContent>
