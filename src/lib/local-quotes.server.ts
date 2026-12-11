@@ -102,3 +102,38 @@ return {
   ...snapshot,
 };
 }
+
+
+export async function createQuoteDownloadReference(quoteId: string) {
+  const rows = await localDb<{ download_number: string }[]>`
+    WITH counter AS (
+      SELECT
+        nextval('public.quote_download_number_seq') AS value,
+        now() AT TIME ZONE 'Asia/Kolkata' AS local_time
+    ),
+    numbered AS (
+      SELECT
+        'ME' ||
+        to_char(local_time, 'YY') || '-' ||
+        to_char(local_time, 'DDMM') || '-' ||
+        CASE
+          WHEN value < 1000 THEN lpad(value::text, 3, '0')
+          ELSE value::text
+        END AS download_number
+      FROM counter
+    ),
+    inserted AS (
+      INSERT INTO public.quote_downloads (download_number, quote_id)
+      SELECT download_number, ${quoteId}::uuid
+      FROM numbered
+      RETURNING download_number
+    )
+    SELECT download_number FROM inserted
+  `;
+
+  if (!rows[0]) {
+    throw new Error("Unable to generate quotation download number.");
+  }
+
+  return { downloadNumber: rows[0].download_number };
+}

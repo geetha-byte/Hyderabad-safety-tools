@@ -5,7 +5,11 @@ import { MessageCircle, Trash2 } from "lucide-react";
 import { useStore } from "@/lib/store";
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { productsQueryOptions } from "@/lib/products";
-import { submitLocalQuote } from "@/lib/local-quotes.functions";
+import {
+  submitLocalQuote,
+  createQuoteDownloadReference,
+  notifyQuoteDownload,
+} from "@/lib/local-quotes.functions";
 import { downloadQuotePdf } from "@/lib/quote-pdf";
 
 export const Route = createFileRoute("/quote")({
@@ -117,7 +121,21 @@ function Quote() {
           })),
         },
       });
-      await downloadQuotePdf(result);
+      const { downloadNumber } = await createQuoteDownloadReference({
+        data: { quoteId: result.id },
+      });
+
+      await downloadQuotePdf({ ...result, downloadNumber });
+
+      // Notify the admin without interrupting the customer's download.
+      try {
+        await notifyQuoteDownload({
+          data: { quoteId: result.id, downloadNumber },
+        });
+      } catch (notificationError) {
+        console.error("Quotation notification email failed:", notificationError);
+      }
+
       setSavedQuote(result.id);
     } catch (error) {
       setErr(

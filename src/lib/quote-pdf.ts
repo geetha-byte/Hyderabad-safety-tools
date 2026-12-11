@@ -15,6 +15,7 @@ type QuoteLine = {
 
 type QuoteData = {
   id: string;
+  downloadNumber: string;
   createdAt: string | Date;
   lines: QuoteLine[];
   subtotal: number;
@@ -83,14 +84,17 @@ export async function downloadQuotePdf(quote: QuoteData) {
 
   doc.setFont("helvetica", "normal");
   doc.setFontSize(9);
-  doc.text(`Reference: ${quote.id}`, 15, 74);
-  doc.text(
+  doc.setFont("helvetica", "bold");
+  doc.text(`Download No: ${quote.downloadNumber}`, 15, 74);
+
+  doc.setFont("helvetica", "normal");
+    doc.text(
     `Date: ${new Date(quote.createdAt).toLocaleDateString("en-IN")}`,
     15,
-    80,
+    86,
   );
 
-  let y = 94;
+  let y = 100;
 
   const columns = {
   product: 15,
@@ -170,13 +174,5 @@ doc.text(inr(line.total), columns.total, y, { align: "right" });
     align: "right",
   });
 
-  doc.setFont("helvetica", "normal");
-  doc.setFontSize(8);
-  doc.text(
-    "This is a quotation, not a tax invoice. Prices and GST are shown separately.",
-    15,
-    282,
-  );
-
-  doc.save(`Manoj-Enterprises-Quotation-${quote.id.slice(0, 8)}.pdf`);
+  doc.save(`Manoj-Enterprises-Quotation-${quote.downloadNumber}.pdf`);
 }
