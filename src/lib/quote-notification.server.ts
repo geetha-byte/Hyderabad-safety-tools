@@ -23,13 +23,17 @@ type QuoteRecord = {
 };
 
 const escapeHtml = (value: unknown) =>
-  String(value ?? "").replace(/[&<>"']/g, (char) => ({
-    "&": "&amp;",
-    "<": "&lt;",
-    ">": "&gt;",
-    '"': "&quot;",
-    "'": "&#39;",
-  })[char]!);
+  String(value ?? "").replace(
+    /[&<>"']/g,
+    (char) =>
+      ({
+        "&": "&amp;",
+        "<": "&lt;",
+        ">": "&gt;",
+        '"': "&quot;",
+        "'": "&#39;",
+      })[char]!,
+  );
 
 export async function sendQuoteDownloadNotification(quoteId: string, downloadNumber: string) {
   const [quote] = await localDb<QuoteRecord[]>`
@@ -44,9 +48,7 @@ export async function sendQuoteDownloadNotification(quoteId: string, downloadNum
   }
 
   const quoteItems: QuoteItems =
-    typeof quote.items === "string"
-      ? JSON.parse(quote.items) as QuoteItems
-      : quote.items;
+    typeof quote.items === "string" ? (JSON.parse(quote.items) as QuoteItems) : quote.items;
 
   if (!Array.isArray(quoteItems.lines)) {
     throw new Error("Quotation items data is invalid.");
@@ -75,20 +77,24 @@ export async function sendQuoteDownloadNotification(quoteId: string, downloadNum
       maximumFractionDigits: 2,
     })}`;
 
-  const productRows = quoteItems.lines.map((line) => `
+  const productRows = quoteItems.lines
+    .map(
+      (line) => `
     <tr>
       <td>${escapeHtml(line.name)}</td>
       <td>${escapeHtml(line.sku)}</td>
       <td>${escapeHtml(line.quantity)}</td>
       <td>${money(line.total)}</td>
     </tr>
-  `).join("");
+  `,
+    )
+    .join("");
 
   await transporter.sendMail({
     from: `"Manoj Enterprises" <${from}>`,
     to: "manojenterprisesinfo@gmail.com",
     replyTo: quote.email,
-    subject: `Quotation PDF download – ${downloadNumber}` ,
+    subject: `Quotation PDF download – ${downloadNumber}`,
     text: [
       "A customer has requested and initiated a quotation PDF download.",
       `Download No: ${downloadNumber}`,

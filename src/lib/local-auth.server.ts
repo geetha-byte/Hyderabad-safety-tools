@@ -22,7 +22,7 @@ export async function createLocalSession(userId: string) {
 
   setCookie(SESSION_COOKIE, token, {
     httpOnly: true,
-    secure: process.env['NODE_ENV'] === "production",
+    secure: process.env["NODE_ENV"] === "production",
     sameSite: "lax",
     path: "/",
     maxAge: SESSION_DURATION_SECONDS,

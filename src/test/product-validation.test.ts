@@ -41,4 +41,45 @@ describe("Admin product validation", () => {
     const parsed = productInput.parse({ ...valid, colour: "Red, Yellow, Blue" });
     expect(parsed.colour).toBe("Red, Yellow, Blue");
   });
+
+  it("accepts complete colour-size stock combinations", () => {
+    const result = productInput.safeParse({
+      ...valid,
+      colour: "Black, Brown",
+      sizes: ["6", "7"],
+      trackVariantStock: true,
+      variants: [
+        { colour: "Black", size: "6", stock: 10 },
+        { colour: "Black", size: "7", stock: 15 },
+        { colour: "Brown", size: "6", stock: 5 },
+        { colour: "Brown", size: "7", stock: 12 },
+      ],
+      stock: 42,
+    });
+    expect(result.success).toBe(true);
+  });
+
+  it("rejects missing colour-size stock combinations", () => {
+    const result = productInput.safeParse({
+      ...valid,
+      colour: "Black, Brown",
+      sizes: ["6", "7"],
+      trackVariantStock: true,
+      variants: [{ colour: "Black", size: "6", stock: 10 }],
+      stock: 10,
+    });
+    expect(result.success).toBe(false);
+  });
+
+  it("rejects a variant total that differs from product stock", () => {
+    const result = productInput.safeParse({
+      ...valid,
+      colour: "Black",
+      sizes: ["6"],
+      trackVariantStock: true,
+      variants: [{ colour: "Black", size: "6", stock: 10 }],
+      stock: 9,
+    });
+    expect(result.success).toBe(false);
+  });
 });

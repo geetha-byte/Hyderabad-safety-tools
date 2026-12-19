@@ -6,7 +6,10 @@ import { useStore as useContextStore } from "@/lib/store-context";
 describe("Store provider", () => {
   it("shares the same context through provider and consumer imports", async () => {
     localStorage.clear();
-    const { result, rerender } = renderHook(() => ({ store: useStore(), direct: useContextStore() }), { wrapper: StoreProvider });
+    const { result, rerender } = renderHook(
+      () => ({ store: useStore(), direct: useContextStore() }),
+      { wrapper: StoreProvider },
+    );
     await waitFor(() => expect(result.current.store.count).toBe(0));
     act(() => result.current.store.add("helmet", 2, undefined, "Yellow"));
     rerender();

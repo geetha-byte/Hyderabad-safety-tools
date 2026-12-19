@@ -11,19 +11,17 @@ export const localLogin = createServerFn({ method: "POST" })
     return await loginLocalUser(data.email, data.password);
   });
 
-export const localLogout = createServerFn({ method: "POST" })
-  .handler(async () => {
-    await logoutLocalUser();
-    return { success: true };
-  });
+export const localLogout = createServerFn({ method: "POST" }).handler(async () => {
+  await logoutLocalUser();
+  return { success: true };
+});
 
-export const localCurrentSession = createServerFn({ method: "GET" })
-  .handler(async () => {
-    const session = await getLocalSession();
-    if (!session) return null;
-    return {
-      id: session["user_id"],
-      email: session["email"],
-      fullName: session["full_name"],
-    };
-  });
+export const localCurrentSession = createServerFn({ method: "GET" }).handler(async () => {
+  const session = await getLocalSession();
+  if (!session) return null;
+  return {
+    id: session["user_id"],
+    email: session["email"],
+    fullName: session["full_name"],
+  };
+});

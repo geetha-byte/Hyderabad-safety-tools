@@ -1,4 +1,3 @@
-
 import jsPDF from "jspdf";
 type QuoteLine = {
   name: string;
@@ -88,22 +87,18 @@ export async function downloadQuotePdf(quote: QuoteData) {
   doc.text(`Download No: ${quote.downloadNumber}`, 15, 74);
 
   doc.setFont("helvetica", "normal");
-    doc.text(
-    `Date: ${new Date(quote.createdAt).toLocaleDateString("en-IN")}`,
-    15,
-    86,
-  );
+  doc.text(`Date: ${new Date(quote.createdAt).toLocaleDateString("en-IN")}`, 15, 86);
 
   let y = 100;
 
   const columns = {
-  product: 15,
-  quantity: 83,
-  price: 101,
-  gstRate: 119,
-  gstAmount: 139,
-  total: 159,
-};
+    product: 15,
+    quantity: 83,
+    price: 101,
+    gstRate: 119,
+    gstAmount: 139,
+    total: 159,
+  };
   const headers = ["Product", "Qty", "Price", "GST %", "GST Amt", "Total"];
 
   doc.setFillColor(235, 235, 235);
@@ -112,11 +107,18 @@ export async function downloadQuotePdf(quote: QuoteData) {
   doc.setFontSize(8);
 
   headers.forEach((header, index) => {
-  const x = [columns.product, columns.quantity, columns.price, columns.gstRate, columns.gstAmount, columns.total][index]!;
-  doc.text(header, x, y, {
-    align: index === 0 ? "left" : "right",
+    const x = [
+      columns.product,
+      columns.quantity,
+      columns.price,
+      columns.gstRate,
+      columns.gstAmount,
+      columns.total,
+    ][index]!;
+    doc.text(header, x, y, {
+      align: index === 0 ? "left" : "right",
+    });
   });
-});
 
   y += 11;
   doc.setFont("helvetica", "normal");
@@ -139,10 +141,10 @@ export async function downloadQuotePdf(quote: QuoteData) {
 
     doc.text(productLines, columns.product, y);
     doc.text(String(line.quantity), columns.quantity, y, { align: "right" });
-doc.text(inr(line.unitPrice), columns.price, y, { align: "right" });
-doc.text(`${line.gstRate}%`, columns.gstRate, y, { align: "right" });
-doc.text(inr(line.gstAmount), columns.gstAmount, y, { align: "right" });
-doc.text(inr(line.total), columns.total, y, { align: "right" });
+    doc.text(inr(line.unitPrice), columns.price, y, { align: "right" });
+    doc.text(`${line.gstRate}%`, columns.gstRate, y, { align: "right" });
+    doc.text(inr(line.gstAmount), columns.gstAmount, y, { align: "right" });
+    doc.text(inr(line.total), columns.total, y, { align: "right" });
 
     y += rowHeight;
     doc.setDrawColor(220);

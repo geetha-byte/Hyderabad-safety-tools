@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import { changeUserRoleInDatabase } from "@/lib/local-admin-role.server";
 
-const connectionString = process.env["LOCAL_DATABASE_URL"]
+const connectionString = process.env["LOCAL_DATABASE_URL"];
 
 if (!connectionString) {
   throw new Error("LOCAL_DATABASE_URL is missing.");
@@ -12,7 +12,9 @@ if (!connectionString) {
 const testUrl = new URL(connectionString);
 
 if (testUrl.pathname !== "/shiva_db") {
-  throw new Error("Expected LOCAL_DATABASE_URL to point to shiva_db before deriving the test database.");
+  throw new Error(
+    "Expected LOCAL_DATABASE_URL to point to shiva_db before deriving the test database.",
+  );
 }
 
 testUrl.pathname = "/shiva_test_db";
@@ -50,29 +52,26 @@ describe("Local admin role database integration", () => {
       throw new Error("Safety check failed: refusing to run outside shiva_test_db.");
     }
 
-    if(result[0]?.["role"] !== "shiva_app") {
+    if (result[0]?.["role"] !== "shiva_app") {
       throw new Error("Safety check failed: expected the shiva_app database role.");
     }
   });
   afterEach(async () => {
-  for (const id of fixtureIds) {
-    await db`
+    for (const id of fixtureIds) {
+      await db`
       DELETE FROM public.users
       WHERE id = ${id}
     `;
-  }
+    }
 
-  fixtureIds.length = 0;
-});
+    fixtureIds.length = 0;
+  });
 
-afterAll(async () => {
-  await db.end();
-});
+  afterAll(async () => {
+    await db.end();
+  });
   it("prevents demotion of the last administrator", async () => {
-    const adminId = await createUser(
-      `last-admin-${randomUUID()}@integration.test`,
-      true,
-    );
+    const adminId = await createUser(`last-admin-${randomUUID()}@integration.test`, true);
 
     await expect(
       changeUserRoleInDatabase(db, randomUUID(), {
@@ -85,14 +84,11 @@ afterAll(async () => {
       SELECT role FROM public.user_roles WHERE user_id = ${adminId}
     `;
 
-    expect(roles.map((row) => row["role"] )).toContain("admin");
+    expect(roles.map((row) => row["role"])).toContain("admin");
   });
 
   it("allows demotion when another administrator exists", async () => {
-    const firstAdmin = await createUser(
-      `admin-one-${randomUUID()}@integration.test`,
-      true,
-    );
+    const firstAdmin = await createUser(`admin-one-${randomUUID()}@integration.test`, true);
     await createUser(`admin-two-${randomUUID()}@integration.test`, true);
 
     await expect(
@@ -110,14 +106,8 @@ afterAll(async () => {
   });
 
   it("prevents concurrent demotions from removing every administrator", async () => {
-    const firstAdmin = await createUser(
-      `concurrent-one-${randomUUID()}@integration.test`,
-      true,
-    );
-    const secondAdmin = await createUser(
-      `concurrent-two-${randomUUID()}@integration.test`,
-      true,
-    );
+    const firstAdmin = await createUser(`concurrent-one-${randomUUID()}@integration.test`, true);
+    const secondAdmin = await createUser(`concurrent-two-${randomUUID()}@integration.test`, true);
 
     const actorId = randomUUID();
 

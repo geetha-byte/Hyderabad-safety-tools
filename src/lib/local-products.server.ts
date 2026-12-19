@@ -1,7 +1,7 @@
-import { z } from "zod";
+import * as z from "zod";
 import { localDb } from "./local-db.server";
 import { requireLocalAdmin } from "./local-admin.server";
-import { slugify, type Product } from "./catalog";
+import { slugify, type Product, type ProductVariant } from "./catalog";
 import { productInput, type ProductInput } from "./product-input";
 import { parseProductCsv, findImportDuplicates } from "./product-csv";
 
@@ -30,6 +30,7 @@ type LocalProductRow = {
   is_published: boolean;
   created_at: Date | string;
   updated_at: Date | string;
+  variants?: ProductVariant[] | null;
 };
 
 function mapLocalProduct(row: LocalProductRow): Product {
@@ -47,6 +48,8 @@ function mapLocalProduct(row: LocalProductRow): Product {
     ...(row.sale_price === null ? {} : { salePrice: Number(row.sale_price) }),
     images: row.images,
     stock: row.stock,
+    trackVariantStock: Boolean(row.variants?.length),
+    variants: row.variants ?? [],
     sizes: row.sizes,
     material: row.material,
     colour: row.colour,
@@ -62,12 +65,18 @@ function mapLocalProduct(row: LocalProductRow): Product {
   };
 }
 
-
 export async function listLocalPublicProducts(): Promise<Product[]> {
   const rows = await localDb<LocalProductRow[]>`
-    SELECT * FROM public.products
-    WHERE is_published = TRUE
-    ORDER BY created_at DESC
+    SELECT p.*,
+      COALESCE((
+        SELECT json_agg(json_build_object(
+          'id', v.id, 'colour', v.colour, 'size', v.size, 'stock', v.stock
+        ) ORDER BY v.colour, v.size)
+        FROM public.product_variants v WHERE v.product_id = p.id
+      ), '[]'::json) AS variants
+    FROM public.products p
+    WHERE p.is_published = TRUE
+    ORDER BY p.created_at DESC
   `;
   return rows.map(mapLocalProduct);
 }
@@ -75,8 +84,15 @@ export async function listLocalPublicProducts(): Promise<Product[]> {
 export async function listLocalAdminProducts(): Promise<Product[]> {
   await requireLocalAdmin();
   const rows = await localDb<LocalProductRow[]>`
-    SELECT * FROM public.products
-    ORDER BY created_at DESC
+    SELECT p.*,
+      COALESCE((
+        SELECT json_agg(json_build_object(
+          'id', v.id, 'colour', v.colour, 'size', v.size, 'stock', v.stock
+        ) ORDER BY v.colour, v.size)
+        FROM public.product_variants v WHERE v.product_id = p.id
+      ), '[]'::json) AS variants
+    FROM public.products p
+    ORDER BY p.created_at DESC
   `;
   return rows.map(mapLocalProduct);
 }
@@ -97,6 +113,12 @@ export async function saveLocalProduct(input: ProductInput) {
   await requireLocalAdmin();
   const data = productInput.parse(input);
   await requireActiveCategory(data.category);
+
+  const variants = data.trackVariantStock ? (data.variants ?? []) : [];
+  const totalStock = data.trackVariantStock
+    ? variants.reduce((total, variant) => total + variant.stock, 0)
+    : data.stock;
+
   const values = {
     slug: slugify(data.slug || data.name),
     name: data.name,
@@ -109,7 +131,7 @@ export async function saveLocalProduct(input: ProductInput) {
     price_on_request: data.priceOnRequest ?? false,
     sale_price: data.salePrice,
     images: data.images,
-    stock: data.stock,
+    stock: totalStock,
     sizes: data.sizes,
     material: data.material,
     colour: data.colour,
@@ -120,68 +142,73 @@ export async function saveLocalProduct(input: ProductInput) {
     is_demo: false,
     updated_at: new Date(),
   };
-if (data.id) {
-  const result = await localDb`
-    UPDATE public.products SET
-      slug = ${values.slug},
-      name = ${values.name},
-      sku = ${values.sku},
-      category = ${values.category},
-      brand = ${values.brand},
-      description = ${values.description},
-      price = ${values.price},
-      gst_rate = ${values.gst_rate},
-      price_on_request = ${values.price_on_request},
-      sale_price = ${values.sale_price},
-      images = ${values.images},
-      stock = ${values.stock},
-      sizes = ${values.sizes},
-      material = ${values.material},
-      colour = ${values.colour},
-      features = ${values.features},
-      added_days = ${values.added_days},
-      sold = ${values.sold},
-      featured = ${values.featured},
-      is_demo = ${values.is_demo},
-      updated_at = ${values.updated_at}
-    WHERE id = ${data.id}
-    RETURNING id
-  `;
 
-  if (result.length === 0) {
-    throw new Error("Product not found");
-  }
-} else {
-    await localDb`
-      INSERT INTO public.products (
-        slug, name, sku, category, brand, description, price, gst_rate,
-        price_on_request, sale_price, images, stock, sizes, material,
-        colour, features, added_days, sold, featured, is_demo, is_published, updated_at
-      ) VALUES (
-        ${values.slug}, ${values.name}, ${values.sku}, ${values.category},
-        ${values.brand}, ${values.description}, ${values.price}, ${values.gst_rate},
-        ${values.price_on_request}, ${values.sale_price}, ${values.images},
-        ${values.stock}, ${values.sizes}, ${values.material}, ${values.colour},
-        ${values.features}, ${values.added_days}, ${values.sold},
-        ${values.featured}, ${values.is_demo}, false, ${values.updated_at}
-      )
-    `;
-  }
+  await localDb.begin(async (tx) => {
+    let productId: string;
+
+    if (data.id) {
+      const result = await tx`
+        UPDATE public.products SET
+          slug = ${values.slug}, name = ${values.name}, sku = ${values.sku},
+          category = ${values.category}, brand = ${values.brand},
+          description = ${values.description}, price = ${values.price},
+          gst_rate = ${values.gst_rate}, price_on_request = ${values.price_on_request},
+          sale_price = ${values.sale_price}, images = ${values.images},
+          stock = ${values.stock}, sizes = ${values.sizes},
+          material = ${values.material}, colour = ${values.colour},
+          features = ${values.features}, added_days = ${values.added_days},
+          sold = ${values.sold}, featured = ${values.featured},
+          is_demo = ${values.is_demo}, updated_at = ${values.updated_at}
+        WHERE id = ${data.id}
+        RETURNING id
+      `;
+      const updatedProduct = result[0];
+      if (!updatedProduct) throw new Error("Product not found");
+      productId = updatedProduct["id"];
+    } else {
+      const result = await tx`
+        INSERT INTO public.products (
+          slug, name, sku, category, brand, description, price, gst_rate,
+          price_on_request, sale_price, images, stock, sizes, material,
+          colour, features, added_days, sold, featured, is_demo, is_published, updated_at
+        ) VALUES (
+          ${values.slug}, ${values.name}, ${values.sku}, ${values.category},
+          ${values.brand}, ${values.description}, ${values.price}, ${values.gst_rate},
+          ${values.price_on_request}, ${values.sale_price}, ${values.images},
+          ${values.stock}, ${values.sizes}, ${values.material}, ${values.colour},
+          ${values.features}, ${values.added_days}, ${values.sold},
+          ${values.featured}, ${values.is_demo}, false, ${values.updated_at}
+        ) RETURNING id
+      `;
+      const insertedProduct = result[0];
+      if (!insertedProduct) throw new Error("Product insert failed");
+      productId = insertedProduct["id"];
+    }
+
+    await tx`DELETE FROM public.product_variants WHERE product_id = ${productId}`;
+
+    if (data.trackVariantStock) {
+      for (const variant of variants) {
+        await tx`
+          INSERT INTO public.product_variants (product_id, colour, size, stock)
+          VALUES (${productId}, ${variant.colour}, ${variant.size}, ${variant.stock})
+        `;
+      }
+    }
+  });
 
   return { success: true };
 }
 
-
-export async function setLocalProductPublished(input: {
-  id: string;
-  isPublished: boolean;
-}) {
+export async function setLocalProductPublished(input: { id: string; isPublished: boolean }) {
   await requireLocalAdmin();
 
-  const data = z.object({
-    id: z.string().uuid(),
-    isPublished: z.boolean(),
-  }).parse(input);
+  const data = z
+    .object({
+      id: z.string().uuid(),
+      isPublished: z.boolean(),
+    })
+    .parse(input);
 
   const result = await localDb`
     UPDATE public.products
@@ -198,7 +225,6 @@ export async function setLocalProductPublished(input: {
   return { success: true };
 }
 
-
 export async function deleteLocalProduct(input: { id: string }) {
   await requireLocalAdmin();
   const data = z.object({ id: z.string().uuid() }).parse(input);
@@ -211,14 +237,13 @@ export async function deleteLocalProduct(input: { id: string }) {
   return { success: true };
 }
 
-
 export async function importLocalProductCsv(csv: string) {
   await requireLocalAdmin();
 
   const activeCategories = await localDb<{ slug: string; name: string }[]>`
   SELECT slug, name FROM public.categories WHERE is_active = TRUE
 `;
-const preview = parseProductCsv(csv, activeCategories);
+  const preview = parseProductCsv(csv, activeCategories);
 
   if (preview.errors.length) {
     return { count: 0, errors: preview.errors };
@@ -234,9 +259,7 @@ const preview = parseProductCsv(csv, activeCategories);
     return { count: 0, errors: duplicates };
   }
 
-  const products = preview.rows.map(({ product }) =>
-    productInput.parse(product)
-  );
+  const products = preview.rows.map(({ product }) => productInput.parse(product));
 
   await localDb.begin(async (tx) => {
     for (const data of products) {

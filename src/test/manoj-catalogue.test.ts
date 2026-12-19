@@ -8,7 +8,9 @@ describe("PDF catalogue", () => {
     expect(catalogue).toHaveLength(100);
     expect(keys).toHaveLength(108);
     expect(new Set(keys).size).toBe(108);
-    const photos = Object.fromEntries(readdirSync("public/images/catalogue").map((f) => [`/${f}`, true]));
+    const photos = Object.fromEntries(
+      readdirSync("public/images/catalogue").map((f) => [`/${f}`, true]),
+    );
     for (const key of keys) {
       expect(Object.keys(photos).filter((path) => path.endsWith(`-${key}.webp`))).toHaveLength(1);
     }
@@ -32,6 +34,10 @@ describe("PDF catalogue", () => {
   });
 
   it("preserves the listed dustbin size options", () => {
-    expect(catalogue.find((product) => product.slug === "wheeled-dustbin")?.sizes).toEqual(["120 L", "660 L", "1100 L"]);
+    expect(catalogue.find((product) => product.slug === "wheeled-dustbin")?.sizes).toEqual([
+      "120 L",
+      "660 L",
+      "1100 L",
+    ]);
   });
 });

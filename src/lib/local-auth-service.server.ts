@@ -11,10 +11,7 @@ export async function hashPassword(password: string): Promise<string> {
   });
 }
 
-export async function verifyPassword(
-  hash: string,
-  password: string,
-): Promise<boolean> {
+export async function verifyPassword(hash: string, password: string): Promise<boolean> {
   try {
     return await argon2.verify(hash, password);
   } catch {
@@ -22,11 +19,7 @@ export async function verifyPassword(
   }
 }
 
-export async function registerLocalUser(
-  email: string,
-  password: string,
-  fullName: string,
-) {
+export async function registerLocalUser(email: string, password: string, fullName: string) {
   const normalizedEmail = email.trim().toLowerCase();
 
   if (!normalizedEmail || !password || !fullName.trim()) {
@@ -57,7 +50,6 @@ export async function registerLocalUser(
 
   return users[0];
 }
-
 
 export async function loginLocalUser(email: string, password: string) {
   const normalizedEmail = email.trim().toLowerCase();
@@ -94,12 +86,12 @@ export async function loginLocalUser(email: string, password: string) {
   };
 }
 
-
 export async function logoutLocalUser() {
   await destroyLocalSession();
 }
 
 export async function isLocalUserAdmin(userId: string): Promise<boolean> {
-  const roles = await localDb`SELECT 1 FROM public.user_roles WHERE user_id = ${userId} AND role = 'admin' LIMIT 1`;
+  const roles =
+    await localDb`SELECT 1 FROM public.user_roles WHERE user_id = ${userId} AND role = 'admin' LIMIT 1`;
   return roles.length > 0;
 }

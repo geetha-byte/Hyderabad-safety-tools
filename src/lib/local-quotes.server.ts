@@ -1,4 +1,3 @@
-
 import { localDb } from "./local-db.server";
 import type { QuoteInput } from "./quote-input";
 
@@ -9,6 +8,13 @@ type QuoteProductRow = {
   price: string | number;
   sale_price: string | number | null;
   gst_rate: string | number;
+};
+
+type QuoteVariantRow = {
+  product_id: string;
+  colour: string;
+  size: string;
+  stock: number | string;
 };
 
 const toPaise = (amount: number) => Math.round(amount * 100);
@@ -26,6 +32,65 @@ export async function createLocalQuote(input: QuoteInput) {
 
   const productMap = new Map(products.map((product) => [product.id, product]));
 
+  const variantRows = await localDb<QuoteVariantRow[]>`
+    SELECT product_id, colour, size, stock
+    FROM public.product_variants
+    WHERE product_id = ANY(${ids}::uuid[])
+  `;
+
+  const variantStock = new Map(
+    variantRows.map((variant) => [
+      `${variant.product_id}|${variant.colour.trim().toLowerCase()}|${variant.size.trim().toLowerCase()}`,
+      Number(variant.stock),
+    ]),
+  );
+
+  const trackedProductIds = new Set(variantRows.map((variant) => variant.product_id));
+
+  const requestedVariantQuantities = new Map<
+    string,
+    { productName: string; colour: string; size: string; quantity: number; stock: number }
+  >();
+
+  for (const item of input.items) {
+    if (!trackedProductIds.has(item.id)) continue;
+
+    const product = productMap.get(item.id);
+    if (!product) continue;
+
+    const colour = item.colour?.trim() ?? "";
+    const size = item.size?.trim() ?? "";
+
+    if (!colour || !size) {
+      throw new Error(`Please select both colour and size for ${product.name}.`);
+    }
+
+    const key = `${item.id}|${colour.toLowerCase()}|${size.toLowerCase()}`;
+    const available = variantStock.get(key);
+
+    if (available === undefined) {
+      throw new Error(`The selected colour and size are unavailable for ${product.name}.`);
+    }
+
+    const previous = requestedVariantQuantities.get(key);
+
+    requestedVariantQuantities.set(key, {
+      productName: product.name,
+      colour,
+      size,
+      quantity: (previous?.quantity ?? 0) + item.qty,
+      stock: available,
+    });
+  }
+
+  for (const requested of requestedVariantQuantities.values()) {
+    if (requested.quantity > requested.stock) {
+      throw new Error(
+        `Only ${requested.stock} available for ${requested.productName} (${requested.colour}, size ${requested.size}).`,
+      );
+    }
+  }
+
   const lines = input.items.map((item) => {
     const product = productMap.get(item.id);
 
@@ -36,14 +101,19 @@ export async function createLocalQuote(input: QuoteInput) {
     const unitPrice = Number(product.sale_price ?? product.price);
     const gstRate = Number(product.gst_rate);
 
-    if (!Number.isFinite(unitPrice) || unitPrice < 0 ||
-        !Number.isFinite(gstRate) || gstRate < 0 || gstRate > 100) {
+    if (
+      !Number.isFinite(unitPrice) ||
+      unitPrice < 0 ||
+      !Number.isFinite(gstRate) ||
+      gstRate < 0 ||
+      gstRate > 100
+    ) {
       throw new Error(`Invalid price or GST for ${product.name}.`);
     }
 
     const unitPricePaise = toPaise(unitPrice);
     const subtotalPaise = unitPricePaise * item.qty;
-    const gstPaise = Math.round(subtotalPaise * gstRate / 100);
+    const gstPaise = Math.round((subtotalPaise * gstRate) / 100);
 
     return {
       productId: product.id,
@@ -60,12 +130,8 @@ export async function createLocalQuote(input: QuoteInput) {
     };
   });
 
-  const subtotalPaise = lines.reduce(
-    (sum, line) => sum + toPaise(line.subtotal), 0
-  );
-  const gstPaise = lines.reduce(
-    (sum, line) => sum + toPaise(line.gstAmount), 0
-  );
+  const subtotalPaise = lines.reduce((sum, line) => sum + toPaise(line.subtotal), 0);
+  const gstPaise = lines.reduce((sum, line) => sum + toPaise(line.gstAmount), 0);
   const grandTotalPaise = subtotalPaise + gstPaise;
 
   const snapshot = {
@@ -92,17 +158,16 @@ export async function createLocalQuote(input: QuoteInput) {
 
   const savedQuote = saved[0];
 
-if (!savedQuote) {
-  throw new Error("Unable to save the quotation request.");
-}
+  if (!savedQuote) {
+    throw new Error("Unable to save the quotation request.");
+  }
 
-return {
-  id: savedQuote.id,
-  createdAt: savedQuote.created_at,
-  ...snapshot,
-};
+  return {
+    id: savedQuote.id,
+    createdAt: savedQuote.created_at,
+    ...snapshot,
+  };
 }
-
 
 export async function createQuoteDownloadReference(quoteId: string) {
   const rows = await localDb<{ download_number: string }[]>`

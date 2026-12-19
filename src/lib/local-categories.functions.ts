@@ -3,7 +3,7 @@ import * as z from "zod";
 
 import {
   listLocalPublicCategories,
-listLocalAdminCategories as listLocalAdminCategoriesService,
+  listLocalAdminCategories as listLocalAdminCategoriesService,
   createLocalCategory,
   updateLocalCategory,
   setLocalCategoryStatus,
@@ -28,15 +28,13 @@ const categoryIdSchema = z.object({
   id: z.string().uuid(),
 });
 
-export const listLocalCategories = createServerFn({ method: "GET" })
-  .handler(async () => {
-    return await listLocalPublicCategories();
-  });
+export const listLocalCategories = createServerFn({ method: "GET" }).handler(async () => {
+  return await listLocalPublicCategories();
+});
 
-export const listLocalAdminCategories = createServerFn({ method: "GET" })
-  .handler(async () => {
-    return await listLocalAdminCategoriesService();
-  });
+export const listLocalAdminCategories = createServerFn({ method: "GET" }).handler(async () => {
+  return await listLocalAdminCategoriesService();
+});
 
 export const createLocalCategoryFn = createServerFn({ method: "POST" })
   .inputValidator((input: unknown) => categoryInputSchema.parse(input))

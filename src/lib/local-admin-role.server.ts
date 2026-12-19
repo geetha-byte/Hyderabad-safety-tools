@@ -6,11 +6,7 @@ type RoleChange = {
   role: "user" | "admin";
 };
 
-export async function changeUserRoleInDatabase(
-  db: Sql,
-  actorId: string,
-  data: RoleChange,
-) {
+export async function changeUserRoleInDatabase(db: Sql, actorId: string, data: RoleChange) {
   await db.begin(async (tx) => {
     // Serialize role changes to prevent concurrent last-admin demotions.
     await tx`SELECT pg_advisory_xact_lock(73190421, 1)`;
@@ -55,10 +51,7 @@ export async function changeUserRoleInDatabase(
       WHERE role = 'admin'
     `;
 
-    if (
-      Number(admins[0]?.["target_count"] ?? 0) > 0 &&
-      Number(admins[0]?.["total"] ?? 0) <= 1
-    ) {
+    if (Number(admins[0]?.["target_count"] ?? 0) > 0 && Number(admins[0]?.["total"] ?? 0) <= 1) {
       throw new Error("At least one administrator must remain.");
     }
 

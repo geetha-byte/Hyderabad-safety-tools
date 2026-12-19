@@ -37,8 +37,7 @@ type Props = {
   onUploadImage: (file: File) => Promise<string>;
 };
 
-const buttonClass =
-  "rounded border px-2 py-1.5 text-sm hover:bg-muted disabled:opacity-40";
+const buttonClass = "rounded border px-2 py-1.5 text-sm hover:bg-muted disabled:opacity-40";
 
 export function ProductDescriptionEditor({ value, onChange, onUploadImage }: Props) {
   const fileInput = useRef<HTMLInputElement>(null);
@@ -77,7 +76,11 @@ export function ProductDescriptionEditor({ value, onChange, onUploadImage }: Pro
   }, [editor, value]);
 
   if (!editor) {
-    return <div className="min-h-[220px] rounded border p-4 text-sm text-muted-foreground">Loading description editor...</div>;
+    return (
+      <div className="min-h-[220px] rounded border p-4 text-sm text-muted-foreground">
+        Loading description editor...
+      </div>
+    );
   }
 
   async function handleImage(event: React.ChangeEvent<HTMLInputElement>) {
@@ -109,7 +112,8 @@ export function ProductDescriptionEditor({ value, onChange, onUploadImage }: Pro
     editor
       .chain()
       .focus()
-      .insertContent(`
+      .insertContent(
+        `
         <h3>Product Specifications</h3>
         <table>
           <tbody>
@@ -127,7 +131,8 @@ export function ProductDescriptionEditor({ value, onChange, onUploadImage }: Pro
         </table>
         <p><strong>Key Features</strong></p>
         <ul><li>Enter product feature</li><li>Enter another feature</li></ul>
-      `)
+      `,
+      )
       .run();
   }
 
@@ -141,20 +146,67 @@ export function ProductDescriptionEditor({ value, onChange, onUploadImage }: Pro
   return (
     <div className="space-y-2 sm:col-span-2">
       <div className="flex flex-wrap items-center gap-2 rounded-t border bg-muted/40 p-2">
-        <button type="button" className={buttonClass} title="Bold" onClick={() => editor.chain().focus().toggleBold().run()}><strong>B</strong></button>
-        <button type="button" className={buttonClass} title="Italic" onClick={() => editor.chain().focus().toggleItalic().run()}><em>I</em></button>
-        <button type="button" className={buttonClass} title="Underline" onClick={() => editor.chain().focus().toggleUnderline().run()}><u>U</u></button>
-        <button type="button" className={buttonClass} onClick={() => editor.chain().focus().toggleHeading({ level: 2 }).run()}>H2</button>
-        <button type="button" className={buttonClass} onClick={() => editor.chain().focus().toggleHeading({ level: 3 }).run()}>H3</button>
-        <button type="button" className={buttonClass} onClick={() => editor.chain().focus().toggleBulletList().run()}>• List</button>
-        <button type="button" className={buttonClass} onClick={() => editor.chain().focus().toggleOrderedList().run()}>1. List</button>
+        <button
+          type="button"
+          className={buttonClass}
+          title="Bold"
+          onClick={() => editor.chain().focus().toggleBold().run()}
+        >
+          <strong>B</strong>
+        </button>
+        <button
+          type="button"
+          className={buttonClass}
+          title="Italic"
+          onClick={() => editor.chain().focus().toggleItalic().run()}
+        >
+          <em>I</em>
+        </button>
+        <button
+          type="button"
+          className={buttonClass}
+          title="Underline"
+          onClick={() => editor.chain().focus().toggleUnderline().run()}
+        >
+          <u>U</u>
+        </button>
+        <button
+          type="button"
+          className={buttonClass}
+          onClick={() => editor.chain().focus().toggleHeading({ level: 2 }).run()}
+        >
+          H2
+        </button>
+        <button
+          type="button"
+          className={buttonClass}
+          onClick={() => editor.chain().focus().toggleHeading({ level: 3 }).run()}
+        >
+          H3
+        </button>
+        <button
+          type="button"
+          className={buttonClass}
+          onClick={() => editor.chain().focus().toggleBulletList().run()}
+        >
+          • List
+        </button>
+        <button
+          type="button"
+          className={buttonClass}
+          onClick={() => editor.chain().focus().toggleOrderedList().run()}
+        >
+          1. List
+        </button>
 
         <label className="flex items-center gap-1 text-xs">
           Size
           <select
             className="h-8 rounded border bg-background px-1"
             defaultValue="16px"
-            onChange={(event) => editor.chain().focus().setMark("textStyle", { fontSize: event.target.value }).run()}
+            onChange={(event) =>
+              editor.chain().focus().setMark("textStyle", { fontSize: event.target.value }).run()
+            }
           >
             <option value="12px">12</option>
             <option value="14px">14</option>
@@ -185,27 +237,80 @@ export function ProductDescriptionEditor({ value, onChange, onUploadImage }: Pro
             type="color"
             className="h-8 w-8 cursor-pointer rounded border bg-background p-0.5"
             defaultValue="#fff2a8"
-            onChange={(event) => editor.chain().focus().setHighlight({ color: event.target.value }).run()}
+            onChange={(event) =>
+              editor.chain().focus().setHighlight({ color: event.target.value }).run()
+            }
           />
         </label>
 
-        <button type="button" className={buttonClass} onClick={() => editor.chain().focus().unsetHighlight().run()}>Clear highlight</button>
-        <button type="button" className={buttonClass} onClick={() => editor.chain().focus().setTextAlign("left").run()}>Left</button>
-        <button type="button" className={buttonClass} onClick={() => editor.chain().focus().setTextAlign("center").run()}>Centre</button>
-        <button type="button" className={buttonClass} onClick={() => editor.chain().focus().setTextAlign("right").run()}>Right</button>
-        <button type="button" className={buttonClass} onClick={() => editor.chain().focus().setTextAlign("justify").run()}>Justify</button>
-        <button type="button" className={buttonClass} onClick={addLink}>Link</button>
-        <button type="button" className={buttonClass} onClick={() => editor.chain().focus().insertTable({ rows: 3, cols: 2, withHeaderRow: true }).run()}>Insert table</button>
-        <button type="button" className={buttonClass} onClick={insertSpecificationTemplate}>+ Specification template</button>
-        <button type="button" className={buttonClass} onClick={() => fileInput.current?.click()}>+ Image</button>
-        <input ref={fileInput} type="file" accept="image/jpeg,image/png,image/webp" className="hidden" onChange={handleImage} />
+        <button
+          type="button"
+          className={buttonClass}
+          onClick={() => editor.chain().focus().unsetHighlight().run()}
+        >
+          Clear highlight
+        </button>
+        <button
+          type="button"
+          className={buttonClass}
+          onClick={() => editor.chain().focus().setTextAlign("left").run()}
+        >
+          Left
+        </button>
+        <button
+          type="button"
+          className={buttonClass}
+          onClick={() => editor.chain().focus().setTextAlign("center").run()}
+        >
+          Centre
+        </button>
+        <button
+          type="button"
+          className={buttonClass}
+          onClick={() => editor.chain().focus().setTextAlign("right").run()}
+        >
+          Right
+        </button>
+        <button
+          type="button"
+          className={buttonClass}
+          onClick={() => editor.chain().focus().setTextAlign("justify").run()}
+        >
+          Justify
+        </button>
+        <button type="button" className={buttonClass} onClick={addLink}>
+          Link
+        </button>
+        <button
+          type="button"
+          className={buttonClass}
+          onClick={() =>
+            editor.chain().focus().insertTable({ rows: 3, cols: 2, withHeaderRow: true }).run()
+          }
+        >
+          Insert table
+        </button>
+        <button type="button" className={buttonClass} onClick={insertSpecificationTemplate}>
+          + Specification template
+        </button>
+        <button type="button" className={buttonClass} onClick={() => fileInput.current?.click()}>
+          + Image
+        </button>
+        <input
+          ref={fileInput}
+          type="file"
+          accept="image/jpeg,image/png,image/webp"
+          className="hidden"
+          onChange={handleImage}
+        />
       </div>
 
       <div className="rounded-b border border-t-0 bg-background">
         <EditorContent editor={editor} />
       </div>
       <p className="text-xs text-muted-foreground">
-        Select text before applying formatting. Images must be JPG, PNG or WebP and no larger than 5 MB.
+        Select text before applying formatting. Images must be JPG, PNG or WebP and no larger than 5
+        MB.
       </p>
     </div>
   );

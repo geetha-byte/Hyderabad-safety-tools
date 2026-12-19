@@ -1,4 +1,4 @@
-import { z } from "zod";
+import * as z from "zod";
 import { localDb } from "./local-db.server";
 import { requireLocalAdmin } from "./local-admin.server";
 
@@ -156,9 +156,7 @@ export async function deleteLocalCategory(input: unknown) {
     `;
 
     if (products[0]?.count) {
-      throw new Error(
-        "Cannot delete this category because products are assigned to it.",
-      );
+      throw new Error("Cannot delete this category because products are assigned to it.");
     }
 
     return await tx`

@@ -1,3 +1,4 @@
+import { listLocalPublicProducts } from "./lib/local-products.server";
 import "./lib/error-capture";
 
 import { consumeLastCapturedError } from "./lib/error-capture";
@@ -20,12 +21,7 @@ async function getServerEntry(): Promise<ServerEntry> {
   return serverEntryPromise;
 }
 
-const productImageDir = path.join(
-  process.cwd(),
-  "public",
-  "images",
-  "products",
-);
+const productImageDir = path.join(process.cwd(), "public", "images", "products");
 
 const imageTypes: Record<string, string> = {
   jpg: "image/jpeg",
@@ -46,7 +42,11 @@ async function serveProductImage(request: Request): Promise<Response | null> {
 
   const fileName = url.pathname.slice("/images/products/".length);
 
-  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.(jpg|png|webp)$/i.test(fileName)) {
+  if (
+    !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.(jpg|png|webp)$/i.test(
+      fileName,
+    )
+  ) {
     return new Response("Not found", { status: 404 });
   }
 
@@ -79,6 +79,71 @@ async function serveProductImage(request: Request): Promise<Response | null> {
 
 // h3 swallows in-handler throws into a normal 500 Response with body
 // {"unhandled":true,"message":"HTTPError"} — try/catch alone never fires for those.
+async function serveSitemap(request: Request): Promise<Response | null> {
+  const url = new URL(request.url);
+
+  if (url.pathname !== "/sitemap.xml") return null;
+  if (request.method !== "GET" && request.method !== "HEAD") {
+    return new Response("Method not allowed", { status: 405 });
+  }
+
+  const products = await listLocalPublicProducts();
+
+  const categorySlugs = [
+    "ppe",
+    "head-protection",
+    "eye-face",
+    "hand-protection",
+    "safety-shoes",
+    "respiratory",
+    "fire-safety",
+    "fall-protection",
+    "electrical-safety",
+    "road-safety",
+    "first-aid",
+    "industrial-tools",
+    "lifting",
+    "signs",
+  ];
+
+  const urls = [
+    "https://manojenterprises.shop/",
+    "https://manojenterprises.shop/shop",
+    ...categorySlugs.map(
+      (slug) => `https://manojenterprises.shop/shop?cat=${encodeURIComponent(slug)}`,
+    ),
+    ...products.map(
+      (product) => `https://manojenterprises.shop/product/${encodeURIComponent(product.slug)}`,
+    ),
+  ];
+
+  const escapeXml = (value: string) =>
+    value.replace(
+      /[&<>"']/g,
+      (char) =>
+        ({
+          "&": "&amp;",
+          "<": "&lt;",
+          ">": "&gt;",
+          '"': "&quot;",
+          "'": "&apos;",
+        })[char]!,
+    );
+
+  const xml = `<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+${urls.map((item) => `  <url><loc>${escapeXml(item)}</loc></url>`).join("\n")}
+</urlset>`;
+
+  return new Response(request.method === "HEAD" ? null : xml, {
+    status: 200,
+    headers: {
+      "Content-Type": "application/xml; charset=utf-8",
+      "Cache-Control": "public, max-age=3600",
+    },
+  });
+}
+
 async function normalizeCatastrophicSsrResponse(response: Response): Promise<Response> {
   if (response.status < 500) return response;
   const contentType = response.headers.get("content-type") ?? "";
@@ -109,6 +174,9 @@ function isH3SwallowedErrorBody(body: string): boolean {
 export default {
   async fetch(request: Request, env: unknown, ctx: unknown) {
     try {
+      const sitemapResponse = await serveSitemap(request);
+      if (sitemapResponse) return sitemapResponse;
+
       const imageResponse = await serveProductImage(request);
       if (imageResponse) return imageResponse;
 

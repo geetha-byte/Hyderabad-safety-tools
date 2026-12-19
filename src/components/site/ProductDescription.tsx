@@ -6,10 +6,30 @@ type Props = {
 };
 
 const allowedTags = [
-  "p", "br", "strong", "b", "em", "i", "u", "s",
-  "h2", "h3", "ul", "ol", "li", "blockquote",
-  "span", "div", "a", "img", "table", "thead",
-  "tbody", "tr", "th", "td",
+  "p",
+  "br",
+  "strong",
+  "b",
+  "em",
+  "i",
+  "u",
+  "s",
+  "h2",
+  "h3",
+  "ul",
+  "ol",
+  "li",
+  "blockquote",
+  "span",
+  "div",
+  "a",
+  "img",
+  "table",
+  "thead",
+  "tbody",
+  "tr",
+  "th",
+  "td",
 ];
 
 const allowedStyles = {
@@ -25,7 +45,9 @@ export function descriptionToText(description: string) {
   return sanitizeHtml(description, {
     allowedTags: [],
     allowedAttributes: {},
-  }).replace(/\s+/g, " ").trim();
+  })
+    .replace(/\s+/g, " ")
+    .trim();
 }
 
 export function ProductDescription({ description, colour }: Props) {
@@ -63,7 +85,9 @@ export function ProductDescription({ description, colour }: Props) {
   return (
     <div className="mt-6 leading-relaxed text-muted-foreground">
       {description.split(/\r?\n/).map((line, index) => {
-        const match = line.match(/^\s*(Brand|Model|Material|Weight|Color|Colour|Application):\s*(.*)$/i);
+        const match = line.match(
+          /^\s*(Brand|Model|Material|Weight|Color|Colour|Application):\s*(.*)$/i,
+        );
 
         if (!line.trim()) {
           return <span key={index} className="block h-2" />;
@@ -75,12 +99,16 @@ export function ProductDescription({ description, colour }: Props) {
           return (
             <span key={index} className="block">
               <strong className="font-bold text-foreground">{match[1]}:</strong>{" "}
-              {isColour ? (colour || match[2]) : match[2]}
+              {isColour ? colour || match[2] : match[2]}
             </span>
           );
         }
 
-        return <span key={index} className="block">{line}</span>;
+        return (
+          <span key={index} className="block">
+            {line}
+          </span>
+        );
       })}
     </div>
   );

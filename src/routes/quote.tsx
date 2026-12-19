@@ -1,4 +1,3 @@
-
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { MessageCircle, Trash2 } from "lucide-react";
@@ -14,14 +13,17 @@ import { downloadQuotePdf } from "@/lib/quote-pdf";
 
 export const Route = createFileRoute("/quote")({
   validateSearch: (s: Record<string, unknown>): { product?: string } => {
-  const product = s["product"];
+    const product = s["product"];
 
-  return typeof product === "string" ? { product } : {};
-},
+    return typeof product === "string" ? { product } : {};
+  },
   head: () => ({
     meta: [
       { title: "Request a Bulk Quote – Hyderabad Safety Tools" },
-      { name: "description", content: "Get bulk and corporate pricing on PPE and industrial safety equipment." },
+      {
+        name: "description",
+        content: "Get bulk and corporate pricing on PPE and industrial safety equipment.",
+      },
     ],
   }),
   component: Quote,
@@ -71,22 +73,24 @@ function Quote() {
     cartItems.length > 0
       ? cartItems
       : selectedProduct
-        ? [{
-            id: selectedProduct.id,
-            name: selectedProduct.name,
-            sku: selectedProduct.sku,
-            qty: 1,
-            size: undefined,
-            colour: undefined,
-          }]
+        ? [
+            {
+              id: selectedProduct.id,
+              name: selectedProduct.name,
+              sku: selectedProduct.sku,
+              qty: 1,
+              size: undefined,
+              colour: undefined,
+            },
+          ]
         : [];
 
   useEffect(() => {
     setSavedQuote("");
   }, [cart]);
 
-  const set = (key: keyof typeof form) =>
-    (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) =>
+  const set =
+    (key: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) =>
       setForm((current) => ({ ...current, [key]: e.target.value }));
 
   const send = async (e: React.FormEvent) => {
@@ -141,7 +145,7 @@ function Quote() {
       setErr(
         error instanceof Error
           ? error.message
-          : "Unable to submit your quotation request. Please try again."
+          : "Unable to submit your quotation request. Please try again.",
       );
     } finally {
       setSaving(false);
@@ -152,9 +156,7 @@ function Quote() {
     <div>
       <section className="bg-hero border-b border-border py-16 text-foreground">
         <div className="container-x">
-          <h1 className="text-4xl font-extrabold md:text-5xl">
-            Request a Bulk Quote
-          </h1>
+          <h1 className="text-4xl font-extrabold md:text-5xl">Request a Bulk Quote</h1>
           <p className="mt-3 max-w-xl opacity-80">
             Tell us what your team needs. We'll reply with pricing and availability.
           </p>
@@ -166,15 +168,37 @@ function Quote() {
         className="container-x -mt-8 mb-20 grid max-w-3xl gap-5 rounded-none bg-card p-8 shadow-lift"
       >
         <div className="grid gap-4 sm:grid-cols-2">
-          <input required minLength={2} placeholder="Full Name" className={field}
-            value={form.name} onChange={set("name")} />
-          <input placeholder="Company Name" className={field}
-            value={form.company} onChange={set("company")} />
-          <input required type="email" placeholder="Email" className={field}
-            value={form.email} onChange={set("email")} />
-          <input required inputMode="numeric" maxLength={10}
-            placeholder="Mobile Number" className={field}
-            value={form.mobile} onChange={set("mobile")} />
+          <input
+            required
+            minLength={2}
+            placeholder="Full Name"
+            className={field}
+            value={form.name}
+            onChange={set("name")}
+          />
+          <input
+            placeholder="Company Name"
+            className={field}
+            value={form.company}
+            onChange={set("company")}
+          />
+          <input
+            required
+            type="email"
+            placeholder="Email"
+            className={field}
+            value={form.email}
+            onChange={set("email")}
+          />
+          <input
+            required
+            inputMode="numeric"
+            maxLength={10}
+            placeholder="Mobile Number"
+            className={field}
+            value={form.mobile}
+            onChange={set("mobile")}
+          />
         </div>
 
         <div>
@@ -187,8 +211,10 @@ function Quote() {
           ) : (
             <div className="space-y-3">
               {items.map((item, index) => (
-                <div key={`${item.id}-${index}`}
-                  className="flex items-start justify-between gap-3 border border-border p-3">
+                <div
+                  key={`${item.id}-${index}`}
+                  className="flex items-start justify-between gap-3 border border-border p-3"
+                >
                   <div>
                     <p className="font-semibold">{item.name}</p>
                     <p className="text-xs text-muted-foreground">SKU: {item.sku}</p>
@@ -216,7 +242,9 @@ function Quote() {
           <div className="border border-green-600 p-4 text-sm">
             <p className="font-bold text-green-700">Quotation request submitted successfully!</p>
             <p className="mt-1">Reference: {savedQuote}</p>
-            <p className="mt-1">Your request has been saved. We will contact you with the quotation.</p>
+            <p className="mt-1">
+              Your request has been saved. We will contact you with the quotation.
+            </p>
           </div>
         )}
 
