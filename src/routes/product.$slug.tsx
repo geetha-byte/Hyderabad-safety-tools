@@ -93,7 +93,7 @@ function ProductPage() {
     .filter((x) => x.category === p.category && x.id !== p.id)
     .concat(products.filter((x) => x.category !== p.category && x.id !== p.id))
     .slice(0, 4);
-  const selectedVariant = p.trackVariantStock
+  const selectedVariant = p.trackVariantStock || p.trackVariantPricing
     ? p.variants?.find(
         (variant) =>
           variant.colour.toLowerCase() === (colour ?? "").toLowerCase() &&
@@ -101,7 +101,14 @@ function ProductPage() {
       )
     : undefined;
   const availableStock = p.trackVariantStock ? (selectedVariant?.stock ?? 0) : p.stock;
-  const out = availableStock === 0;
+  const out = availableStock === 0 || (Boolean(p.trackVariantPricing) && !selectedVariant);
+  const displayedPrice = p.trackVariantPricing
+    ? (selectedVariant?.salePrice ?? selectedVariant?.price ?? 0)
+    : priceOf(p);
+  const regularPrice = p.trackVariantPricing ? selectedVariant?.price : p.price;
+  const hasSalePrice = p.trackVariantPricing
+    ? selectedVariant?.salePrice != null
+    : Boolean(p.salePrice);
   return (
     <div className="container-x py-10">
       <nav className="mb-6 text-sm text-muted-foreground">
@@ -170,9 +177,17 @@ function ProductPage() {
             )}
           </p>
           <div className="mt-6 flex flex-wrap items-baseline gap-3">
-            <span className="text-3xl font-extrabold">{productPriceLabel(p)}</span>
-            {!p.priceOnRequest && p.salePrice && (
-              <span className="text-xl text-muted-foreground line-through">{inr(p.price)}</span>
+            <span className="text-3xl font-extrabold">
+              {p.priceOnRequest
+                ? productPriceLabel(p)
+                : p.trackVariantPricing
+                  ? selectedVariant
+                    ? inr(displayedPrice)
+                    : "Select options"
+                  : productPriceLabel(p)}
+            </span>
+            {!p.priceOnRequest && hasSalePrice && regularPrice != null && (
+              <span className="text-xl text-muted-foreground line-through">{inr(regularPrice)}</span>
             )}
           </div>
           {!p.priceOnRequest && (

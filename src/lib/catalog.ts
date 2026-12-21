@@ -3,7 +3,14 @@ import fire from "@/assets/fire.jpg";
 import shoes from "@/assets/shoes.jpg";
 import respirator from "@/assets/respirator.jpg";
 
-export type ProductVariant = { id?: string; colour: string; size: string; stock: number };
+export type ProductVariant = {
+  id?: string;
+  colour: string;
+  size: string;
+  stock: number;
+  price?: number | null;
+  salePrice?: number | null;
+};
 export type Category = {
   slug: string;
   name: string;
@@ -29,6 +36,7 @@ export type Product = {
   colour: string;
   features: string[];
   trackVariantStock?: boolean;
+  trackVariantPricing?: boolean;
   variants?: ProductVariant[];
   addedDays: number;
   sold: number;

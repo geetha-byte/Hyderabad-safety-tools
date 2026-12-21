@@ -8,6 +8,8 @@ type QuoteProductRow = {
   price: string | number;
   sale_price: string | number | null;
   gst_rate: string | number;
+  track_variant_stock: boolean;
+  track_variant_pricing: boolean;
 };
 
 type QuoteVariantRow = {
@@ -15,6 +17,8 @@ type QuoteVariantRow = {
   colour: string;
   size: string;
   stock: number | string;
+  price: string | number | null;
+  sale_price: string | number | null;
 };
 
 const toPaise = (amount: number) => Math.round(amount * 100);
@@ -24,7 +28,8 @@ export async function createLocalQuote(input: QuoteInput) {
   const ids = [...new Set(input.items.map((item) => item.id))];
 
   const products = await localDb<QuoteProductRow[]>`
-    SELECT id, name, sku, price, sale_price, gst_rate
+    SELECT id, name, sku, price, sale_price, gst_rate,
+           track_variant_stock, track_variant_pricing
     FROM public.products
     WHERE id = ANY(${ids}::uuid[])
       AND is_published = TRUE
@@ -33,19 +38,17 @@ export async function createLocalQuote(input: QuoteInput) {
   const productMap = new Map(products.map((product) => [product.id, product]));
 
   const variantRows = await localDb<QuoteVariantRow[]>`
-    SELECT product_id, colour, size, stock
+    SELECT product_id, colour, size, stock, price, sale_price
     FROM public.product_variants
     WHERE product_id = ANY(${ids}::uuid[])
   `;
 
-  const variantStock = new Map(
+  const variantMap = new Map(
     variantRows.map((variant) => [
       `${variant.product_id}|${variant.colour.trim().toLowerCase()}|${variant.size.trim().toLowerCase()}`,
-      Number(variant.stock),
+      variant,
     ]),
   );
-
-  const trackedProductIds = new Set(variantRows.map((variant) => variant.product_id));
 
   const requestedVariantQuantities = new Map<
     string,
@@ -53,10 +56,10 @@ export async function createLocalQuote(input: QuoteInput) {
   >();
 
   for (const item of input.items) {
-    if (!trackedProductIds.has(item.id)) continue;
-
     const product = productMap.get(item.id);
     if (!product) continue;
+
+    if (!product.track_variant_stock && !product.track_variant_pricing) continue;
 
     const colour = item.colour?.trim() ?? "";
     const size = item.size?.trim() ?? "";
@@ -66,21 +69,24 @@ export async function createLocalQuote(input: QuoteInput) {
     }
 
     const key = `${item.id}|${colour.toLowerCase()}|${size.toLowerCase()}`;
-    const available = variantStock.get(key);
+    const selectedVariant = variantMap.get(key);
 
-    if (available === undefined) {
+    if (!selectedVariant) {
       throw new Error(`The selected colour and size are unavailable for ${product.name}.`);
     }
 
-    const previous = requestedVariantQuantities.get(key);
+    if (product.track_variant_stock) {
+      const available = Number(selectedVariant.stock);
+      const previous = requestedVariantQuantities.get(key);
 
-    requestedVariantQuantities.set(key, {
-      productName: product.name,
-      colour,
-      size,
-      quantity: (previous?.quantity ?? 0) + item.qty,
-      stock: available,
-    });
+      requestedVariantQuantities.set(key, {
+        productName: product.name,
+        colour,
+        size,
+        quantity: (previous?.quantity ?? 0) + item.qty,
+        stock: available,
+      });
+    }
   }
 
   for (const requested of requestedVariantQuantities.values()) {
@@ -98,7 +104,20 @@ export async function createLocalQuote(input: QuoteInput) {
       throw new Error("One or more selected products are unavailable.");
     }
 
-    const unitPrice = Number(product.sale_price ?? product.price);
+    const variantKey = `${item.id}|${(item.colour ?? "").trim().toLowerCase()}|${(item.size ?? "").trim().toLowerCase()}`;
+    const selectedVariant = product.track_variant_pricing
+      ? variantMap.get(variantKey)
+      : undefined;
+
+    if (product.track_variant_pricing && !selectedVariant) {
+      throw new Error(`Please select a valid colour and size for ${product.name}.`);
+    }
+
+    const unitPrice = Number(
+      product.track_variant_pricing
+        ? selectedVariant!.sale_price ?? selectedVariant!.price
+        : product.sale_price ?? product.price,
+    );
     const gstRate = Number(product.gst_rate);
 
     if (

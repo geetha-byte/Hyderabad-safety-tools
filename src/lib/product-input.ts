@@ -1,4 +1,5 @@
 import * as z from "zod";
+
 export const productInput = z
   .object({
     id: z.string().uuid().optional(),
@@ -18,12 +19,15 @@ export const productInput = z
     material: z.string().trim().max(120),
     colour: z.string().trim().max(80),
     trackVariantStock: z.boolean().optional(),
+    trackVariantPricing: z.boolean().optional(),
     variants: z
       .array(
         z.object({
           colour: z.string().trim().min(1).max(40),
           size: z.string().trim().min(1).max(30),
           stock: z.number().int().nonnegative().max(100000000),
+          price: z.number().nonnegative().max(100000000).nullable().optional(),
+          salePrice: z.number().nonnegative().max(100000000).nullable().optional(),
         }),
       )
       .max(900)
@@ -38,12 +42,12 @@ export const productInput = z
     path: ["salePrice"],
   })
   .superRefine((value, ctx) => {
-    if (!value.trackVariantStock) return;
+    const trackStock = value.trackVariantStock ?? false;
+    const trackPricing = value.trackVariantPricing ?? false;
 
-    const colours = value.colour
-      .split(",")
-      .map((item) => item.trim())
-      .filter(Boolean);
+    if (!trackStock && !trackPricing) return;
+
+    const colours = value.colour.split(",").map((item) => item.trim()).filter(Boolean);
     const sizes = value.sizes.map((item) => item.trim()).filter(Boolean);
     const uniqueColours = new Set(colours.map((item) => item.toLowerCase()));
     const uniqueSizes = new Set(sizes.map((item) => item.toLowerCase()));
@@ -52,13 +56,15 @@ export const productInput = z
       ctx.addIssue({
         code: "custom",
         path: ["colour"],
-        message: "Variant stock requires at least one colour and one size.",
+        message: "Variant tracking requires at least one colour and one size.",
       });
       return;
     }
+
     if (uniqueColours.size !== colours.length) {
       ctx.addIssue({ code: "custom", path: ["colour"], message: "Remove duplicate colour names." });
     }
+
     if (uniqueSizes.size !== sizes.length) {
       ctx.addIssue({ code: "custom", path: ["sizes"], message: "Remove duplicate sizes." });
     }
@@ -68,6 +74,7 @@ export const productInput = z
 
     for (const variant of variants) {
       const key = `${variant.colour.trim().toLowerCase()}|${variant.size.trim().toLowerCase()}`;
+
       if (keys.has(key)) {
         ctx.addIssue({
           code: "custom",
@@ -75,37 +82,58 @@ export const productInput = z
           message: "Each colour and size combination must be unique.",
         });
       }
+
       keys.add(key);
+
+      if (trackPricing) {
+        if (variant.price == null) {
+          ctx.addIssue({
+            code: "custom",
+            path: ["variants"],
+            message: `Enter a regular price for ${variant.colour} / ${variant.size}.`,
+          });
+        } else if (variant.salePrice != null && variant.salePrice > variant.price) {
+          ctx.addIssue({
+            code: "custom",
+            path: ["variants"],
+            message: `Sale price cannot exceed regular price for ${variant.colour} / ${variant.size}.`,
+          });
+        }
+      }
     }
 
     if (variants.length !== colours.length * sizes.length) {
       ctx.addIssue({
         code: "custom",
         path: ["variants"],
-        message: "Enter stock for every colour and size combination.",
+        message: "Enter details for every colour and size combination.",
       });
     }
 
     for (const colour of colours) {
       for (const size of sizes) {
         const key = `${colour.toLowerCase()}|${size.toLowerCase()}`;
+
         if (!keys.has(key)) {
           ctx.addIssue({
             code: "custom",
             path: ["variants"],
-            message: `Missing stock for ${colour} / ${size}.`,
+            message: `Missing details for ${colour} / ${size}.`,
           });
         }
       }
     }
 
-    const totalStock = variants.reduce((total, variant) => total + variant.stock, 0);
-    if (totalStock > 100000000 || value.stock !== totalStock) {
-      ctx.addIssue({
-        code: "custom",
-        path: ["stock"],
-        message: "Total stock must equal the sum of all variant stock quantities.",
-      });
+    if (trackStock) {
+      const totalStock = variants.reduce((total, variant) => total + variant.stock, 0);
+
+      if (totalStock > 100000000 || value.stock !== totalStock) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["stock"],
+          message: "Total stock must equal the sum of all variant stock quantities.",
+        });
+      }
     }
   });
 

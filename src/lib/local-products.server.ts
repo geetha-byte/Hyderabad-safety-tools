@@ -28,6 +28,8 @@ type LocalProductRow = {
   price_on_request: boolean;
   gst_rate: string | number;
   is_published: boolean;
+  track_variant_stock: boolean;
+  track_variant_pricing: boolean;
   created_at: Date | string;
   updated_at: Date | string;
   variants?: ProductVariant[] | null;
@@ -48,7 +50,8 @@ function mapLocalProduct(row: LocalProductRow): Product {
     ...(row.sale_price === null ? {} : { salePrice: Number(row.sale_price) }),
     images: row.images,
     stock: row.stock,
-    trackVariantStock: Boolean(row.variants?.length),
+    trackVariantStock: row.track_variant_stock,
+    trackVariantPricing: row.track_variant_pricing,
     variants: row.variants ?? [],
     sizes: row.sizes,
     material: row.material,
@@ -70,7 +73,8 @@ export async function listLocalPublicProducts(): Promise<Product[]> {
     SELECT p.*,
       COALESCE((
         SELECT json_agg(json_build_object(
-          'id', v.id, 'colour', v.colour, 'size', v.size, 'stock', v.stock
+          'id', v.id, 'colour', v.colour, 'size', v.size, 'stock', v.stock,
+          'price', v.price, 'salePrice', v.sale_price
         ) ORDER BY v.colour, v.size)
         FROM public.product_variants v WHERE v.product_id = p.id
       ), '[]'::json) AS variants
@@ -87,7 +91,8 @@ export async function listLocalAdminProducts(): Promise<Product[]> {
     SELECT p.*,
       COALESCE((
         SELECT json_agg(json_build_object(
-          'id', v.id, 'colour', v.colour, 'size', v.size, 'stock', v.stock
+          'id', v.id, 'colour', v.colour, 'size', v.size, 'stock', v.stock,
+          'price', v.price, 'salePrice', v.sale_price
         ) ORDER BY v.colour, v.size)
         FROM public.product_variants v WHERE v.product_id = p.id
       ), '[]'::json) AS variants
@@ -114,7 +119,9 @@ export async function saveLocalProduct(input: ProductInput) {
   const data = productInput.parse(input);
   await requireActiveCategory(data.category);
 
-  const variants = data.trackVariantStock ? (data.variants ?? []) : [];
+  const variants = (data.trackVariantStock || data.trackVariantPricing)
+    ? (data.variants ?? [])
+    : [];
   const totalStock = data.trackVariantStock
     ? variants.reduce((total, variant) => total + variant.stock, 0)
     : data.stock;
@@ -132,6 +139,8 @@ export async function saveLocalProduct(input: ProductInput) {
     sale_price: data.salePrice,
     images: data.images,
     stock: totalStock,
+    track_variant_stock: data.trackVariantStock ?? false,
+    track_variant_pricing: data.trackVariantPricing ?? false,
     sizes: data.sizes,
     material: data.material,
     colour: data.colour,
@@ -154,7 +163,10 @@ export async function saveLocalProduct(input: ProductInput) {
           description = ${values.description}, price = ${values.price},
           gst_rate = ${values.gst_rate}, price_on_request = ${values.price_on_request},
           sale_price = ${values.sale_price}, images = ${values.images},
-          stock = ${values.stock}, sizes = ${values.sizes},
+          stock = ${values.stock},
+          track_variant_stock = ${values.track_variant_stock},
+          track_variant_pricing = ${values.track_variant_pricing},
+          sizes = ${values.sizes},
           material = ${values.material}, colour = ${values.colour},
           features = ${values.features}, added_days = ${values.added_days},
           sold = ${values.sold}, featured = ${values.featured},
@@ -170,14 +182,17 @@ export async function saveLocalProduct(input: ProductInput) {
         INSERT INTO public.products (
           slug, name, sku, category, brand, description, price, gst_rate,
           price_on_request, sale_price, images, stock, sizes, material,
-          colour, features, added_days, sold, featured, is_demo, is_published, updated_at
+          colour, features, added_days, sold, featured, is_demo,
+          track_variant_stock, track_variant_pricing, is_published, updated_at
         ) VALUES (
           ${values.slug}, ${values.name}, ${values.sku}, ${values.category},
           ${values.brand}, ${values.description}, ${values.price}, ${values.gst_rate},
           ${values.price_on_request}, ${values.sale_price}, ${values.images},
           ${values.stock}, ${values.sizes}, ${values.material}, ${values.colour},
           ${values.features}, ${values.added_days}, ${values.sold},
-          ${values.featured}, ${values.is_demo}, false, ${values.updated_at}
+          ${values.featured}, ${values.is_demo},
+          ${values.track_variant_stock}, ${values.track_variant_pricing},
+          false, ${values.updated_at}
         ) RETURNING id
       `;
       const insertedProduct = result[0];
@@ -187,11 +202,17 @@ export async function saveLocalProduct(input: ProductInput) {
 
     await tx`DELETE FROM public.product_variants WHERE product_id = ${productId}`;
 
-    if (data.trackVariantStock) {
+    if (data.trackVariantStock || data.trackVariantPricing) {
       for (const variant of variants) {
         await tx`
-          INSERT INTO public.product_variants (product_id, colour, size, stock)
-          VALUES (${productId}, ${variant.colour}, ${variant.size}, ${variant.stock})
+          INSERT INTO public.product_variants
+            (product_id, colour, size, stock, price, sale_price)
+          VALUES (
+            ${productId}, ${variant.colour}, ${variant.size},
+            ${data.trackVariantStock ? variant.stock : 0},
+            ${data.trackVariantPricing ? variant.price ?? null : null},
+            ${data.trackVariantPricing ? variant.salePrice ?? null : null}
+          )
         `;
       }
     }

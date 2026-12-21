@@ -27,7 +27,16 @@ function Cart() {
     const p = products.find((p) => p.id === l.id);
     return p ? [{ ...l, p }] : [];
   });
-  const sub = lines.reduce((n, l) => n + priceOf(l.p) * l.qty, 0);
+  const linePrice = (line: (typeof lines)[number]) => {
+    if (!line.p.trackVariantPricing) return priceOf(line.p);
+    const variant = line.p.variants?.find(
+      (item) =>
+        item.colour.toLowerCase() === (line.colour ?? "").toLowerCase() &&
+        item.size.toLowerCase() === (line.size ?? "").toLowerCase(),
+    );
+    return Number(variant?.salePrice ?? variant?.price ?? 0);
+  };
+  const sub = lines.reduce((n, l) => n + linePrice(l) * l.qty, 0);
   const gst = Math.round(sub * 0.18);
   return (
     <div className="container-x py-12">
@@ -66,7 +75,7 @@ function Cart() {
                   <p className="text-sm text-muted-foreground">
                     {l.size ? `Size ${l.size} · ` : ""}
                     {l.colour ? `Colour ${l.colour} · ` : ""}
-                    {inr(priceOf(l.p))}
+                    {inr(linePrice(l))}
                   </p>
                 </div>
                 <div className="col-start-1 row-start-2 flex w-fit items-center rounded-none border border-border">
@@ -87,7 +96,7 @@ function Cart() {
                   </button>
                 </div>
                 <p className="col-span-2 col-start-2 row-start-2 text-right font-bold sm:w-24">
-                  {inr(priceOf(l.p) * l.qty)}
+                  {inr(linePrice(l) * l.qty)}
                 </p>
                 <button
                   aria-label="Remove"

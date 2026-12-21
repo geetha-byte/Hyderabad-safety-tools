@@ -36,6 +36,7 @@ const blank: ProductInput = {
   sold: 0,
   featured: false,
   trackVariantStock: false,
+  trackVariantPricing: false,
   variants: [],
 };
 
@@ -138,6 +139,7 @@ export function ProductForm({
           sold: product.sold,
           featured: !!product.featured,
           trackVariantStock: product.trackVariantStock ?? false,
+          trackVariantPricing: product.trackVariantPricing ?? false,
           variants: product.variants ?? [],
         }
       : blank,
@@ -171,15 +173,20 @@ export function ProductForm({
       const previous = new Map(
         (current.variants ?? []).map((v) => [
           `${v.colour.toLowerCase()}|${v.size.toLowerCase()}`,
-          v.stock,
+          v,
         ]),
       );
       const variants = colours.flatMap((colour) =>
-        sizes.map((size) => ({
-          colour,
-          size,
-          stock: previous.get(`${colour.toLowerCase()}|${size.toLowerCase()}`) ?? 0,
-        })),
+        sizes.map((size) => {
+          const old = previous.get(`${colour.toLowerCase()}|${size.toLowerCase()}`);
+          return {
+            colour,
+            size,
+            stock: old?.stock ?? 0,
+            price: old?.price ?? null,
+            salePrice: old?.salePrice ?? null,
+          };
+        }),
       );
       return {
         ...current,
@@ -210,26 +217,70 @@ export function ProductForm({
   }
 
   function toggleVariantStock(enabled: boolean) {
+    setForm((current) => {
+      const variants = split(current.colour).flatMap((colour) =>
+        split(sizeText).map((size) => {
+          const old = current.variants?.find(
+            (v) =>
+              v.colour.toLowerCase() === colour.toLowerCase() &&
+              v.size.toLowerCase() === size.toLowerCase(),
+          );
+          return {
+            colour,
+            size,
+            stock: old?.stock ?? 0,
+            price: old?.price ?? null,
+            salePrice: old?.salePrice ?? null,
+          };
+        }),
+      );
+      return {
+        ...current,
+        trackVariantStock: enabled,
+        variants,
+        stock: enabled
+          ? variants.reduce((sum, v) => sum + v.stock, 0)
+          : current.stock,
+      };
+    });
+  }
+
+  function toggleVariantPricing(enabled: boolean) {
+    setForm((current) => {
+      const variants = split(current.colour).flatMap((colour) =>
+        split(sizeText).map((size) => {
+          const old = current.variants?.find(
+            (v) =>
+              v.colour.toLowerCase() === colour.toLowerCase() &&
+              v.size.toLowerCase() === size.toLowerCase(),
+          );
+          return {
+            colour,
+            size,
+            stock: old?.stock ?? 0,
+            price: old?.price ?? null,
+            salePrice: old?.salePrice ?? null,
+          };
+        }),
+      );
+      return { ...current, trackVariantPricing: enabled, variants };
+    });
+  }
+
+  function updateVariantPricing(
+    colour: string,
+    size: string,
+    field: "price" | "salePrice",
+    value: number | null,
+  ) {
     setForm((current) => ({
       ...current,
-      trackVariantStock: enabled,
-      variants: enabled
-        ? split(current.colour).flatMap((colour) =>
-            split(sizeText).map((size) => ({
-              colour,
-              size,
-              stock:
-                current.variants?.find(
-                  (v) =>
-                    v.colour.toLowerCase() === colour.toLowerCase() &&
-                    v.size.toLowerCase() === size.toLowerCase(),
-                )?.stock ?? 0,
-            })),
-          )
-        : [],
-      stock: enabled
-        ? (current.variants ?? []).reduce((sum, v) => sum + v.stock, 0)
-        : current.stock,
+      variants: (current.variants ?? []).map((variant) =>
+        variant.colour.toLowerCase() === colour.toLowerCase() &&
+        variant.size.toLowerCase() === size.toLowerCase()
+          ? { ...variant, [field]: value }
+          : variant,
+      ),
     }));
   }
 
@@ -363,7 +414,9 @@ export function ProductForm({
     setBusy(true);
     try {
       const sizes = split(sizeText);
-      const variants = form.trackVariantStock ? (form.variants ?? []) : [];
+      const variants = (form.trackVariantStock || form.trackVariantPricing)
+        ? (form.variants ?? [])
+        : [];
       const stock = form.trackVariantStock
         ? variants.reduce((sum, variant) => sum + variant.stock, 0)
         : form.stock;
@@ -634,7 +687,7 @@ export function ProductForm({
             placeholder="S, M, L, XL or 6, 7, 8, 9"
           />
         </div>
-        <div className="sm:col-span-2 rounded-md border border-border p-4 space-y-3">
+        <div className="sm:col-span-2 rounded-md border border-border p-4 space-y-4">
           <label className="flex items-center gap-3 text-sm font-semibold">
             <input
               type="checkbox"
@@ -644,29 +697,40 @@ export function ProductForm({
             />
             Track stock separately for each colour and size
           </label>
-          {form.trackVariantStock && (
+
+          <label className="flex items-center gap-3 text-sm font-semibold">
+            <input
+              type="checkbox"
+              className="h-4 w-4 accent-accent"
+              checked={!!form.trackVariantPricing}
+              onChange={(e) => toggleVariantPricing(e.target.checked)}
+            />
+            Set different prices for each colour and size
+          </label>
+
+          {(form.trackVariantStock || form.trackVariantPricing) && (
             <>
               <p className="text-xs text-muted-foreground">
-                Enter the available quantity for every combination. Total stock is calculated
-                automatically.
+                Configure each colour and size combination below.
+                {form.trackVariantStock && " Stock totals are calculated automatically."}
+                {form.trackVariantPricing && " Enter a regular price and an optional sale price."}
               </p>
+
               {variantColours.length > 0 && variantSizes.length > 0 ? (
                 <div className="overflow-x-auto">
-                  <table className="w-full min-w-[420px] text-sm">
+                  <table className="w-full min-w-[560px] text-sm">
                     <thead>
                       <tr>
                         <th className="p-2 text-left">Colour / Size</th>
                         {variantSizes.map((size) => (
-                          <th key={size} className="p-2 text-center">
-                            {size}
-                          </th>
+                          <th key={size} className="p-2 text-center">{size}</th>
                         ))}
                       </tr>
                     </thead>
                     <tbody>
                       {variantColours.map((colour) => (
                         <tr key={colour} className="border-t border-border">
-                          <th className="p-2 text-left">{colour}</th>
+                          <th className="p-2 text-left align-top">{colour}</th>
                           {variantSizes.map((size) => {
                             const variant = form.variants?.find(
                               (v) =>
@@ -674,18 +738,57 @@ export function ProductForm({
                                 v.size.toLowerCase() === size.toLowerCase(),
                             );
                             return (
-                              <td key={size} className="p-2">
-                                <Input
-                                  aria-label={`${colour} size ${size} stock`}
-                                  type="number"
-                                  min="0"
-                                  step="1"
-                                  value={variant?.stock ?? 0}
-                                  onChange={(e) =>
-                                    updateVariantStock(colour, size, e.target.valueAsNumber || 0)
-                                  }
-                                  className="h-10 min-w-16 text-center"
-                                />
+                              <td key={size} className="p-2 align-top">
+                                <div className="min-w-[112px] space-y-2">
+                                  {form.trackVariantStock && (
+                                    <Input
+                                      aria-label={`${colour} size ${size} stock`}
+                                      type="number"
+                                      min="0"
+                                      step="1"
+                                      value={variant?.stock ?? 0}
+                                      onChange={(e) =>
+                                        updateVariantStock(colour, size, e.target.valueAsNumber || 0)
+                                      }
+                                      placeholder="Stock"
+                                      className="h-9 text-center"
+                                    />
+                                  )}
+                                  {form.trackVariantPricing && (
+                                    <>
+                                      <Input
+                                        aria-label={`${colour} size ${size} regular price`}
+                                        type="number"
+                                        min="0"
+                                        step="0.01"
+                                        value={variant?.price ?? ""}
+                                        onChange={(e) =>
+                                          updateVariantPricing(
+                                            colour, size, "price",
+                                            e.target.value === "" ? null : e.target.valueAsNumber,
+                                          )
+                                        }
+                                        placeholder="Regular price"
+                                        className="h-9"
+                                      />
+                                      <Input
+                                        aria-label={`${colour} size ${size} sale price`}
+                                        type="number"
+                                        min="0"
+                                        step="0.01"
+                                        value={variant?.salePrice ?? ""}
+                                        onChange={(e) =>
+                                          updateVariantPricing(
+                                            colour, size, "salePrice",
+                                            e.target.value === "" ? null : e.target.valueAsNumber,
+                                          )
+                                        }
+                                        placeholder="Sale price (optional)"
+                                        className="h-9"
+                                      />
+                                    </>
+                                  )}
+                                </div>
                               </td>
                             );
                           })}
@@ -696,10 +799,13 @@ export function ProductForm({
                 </div>
               ) : (
                 <p className="text-sm text-destructive">
-                  Enter at least one colour and one size to create the stock matrix.
+                  Enter at least one colour and one size to create the variant matrix.
                 </p>
               )}
-              <p className="text-sm font-bold">Total available stock: {form.stock}</p>
+
+              {form.trackVariantStock && (
+                <p className="text-sm font-bold">Total available stock: {form.stock}</p>
+              )}
             </>
           )}
         </div>
