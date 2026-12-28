@@ -1,3 +1,4 @@
+import { smallImage } from "@/lib/small-image";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { Heart, ShoppingCart } from "lucide-react";
 import { motion } from "framer-motion";
@@ -28,7 +29,7 @@ export function ProductCard({ p, list = false }: { p: Product; list?: boolean })
         className={`relative block overflow-hidden bg-product-surface ${list ? "w-32 shrink-0 sm:w-48" : "aspect-[4/3]"}`}
       >
         <img
-          src={p.images[0]}
+          src={smallImage(p.images[0])}
           alt={p.name}
           loading="lazy"
           width={720}

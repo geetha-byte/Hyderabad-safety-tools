@@ -1,3 +1,4 @@
+import { smallImage } from "@/lib/small-image";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { Minus, Plus, Trash2 } from "lucide-react";
 import { inr, priceOf } from "@/lib/catalog";
@@ -63,7 +64,7 @@ function Cart() {
                 className="grid grid-cols-[80px_minmax(0,1fr)_auto] items-center gap-4 rounded-none border border-border bg-card p-4 sm:flex"
               >
                 <img
-                  src={l.p.images[0]}
+                  src={smallImage(l.p.images[0])}
                   alt=""
                   className="h-20 w-20 rounded-none bg-product-surface object-contain mix-blend-multiply p-2"
                 />

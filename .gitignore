@@ -45,3 +45,5 @@ dist-ssr
 # Product photos live on the server only
 public/images/products/
 *.before-*
+# Small photo copies, made again when needed
+.image-cache/

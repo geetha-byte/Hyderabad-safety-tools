@@ -1,3 +1,4 @@
+import { smallImage } from "@/lib/small-image";
 import { createFileRoute, Link, notFound, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { Heart, MessageCircle, Minus, Plus, ShoppingCart, Truck } from "lucide-react";
@@ -186,7 +187,7 @@ function ProductPage() {
                   className={`h-20 w-20 bg-product-surface p-2 ${imageIndex === index ? "border-accent" : "border-border"}`}
                 >
                   <img
-                    src={image}
+                    src={smallImage(image)}
                     alt=""
                     className="h-full w-full object-contain mix-blend-multiply"
                   />

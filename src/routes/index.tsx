@@ -1,3 +1,4 @@
+import { smallImage } from "@/lib/small-image";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import {
@@ -407,7 +408,7 @@ function Home() {
                 <div className="flex h-32 items-center justify-center bg-secondary/40 p-3 sm:h-40 sm:p-4">
                   {product?.images[0] ? (
                     <img
-                      src={product.images[0]}
+                      src={smallImage(product.images[0])}
                       alt={`${title} products`}
                       loading="lazy"
                       className="h-full w-full object-contain mix-blend-multiply"

@@ -1,3 +1,4 @@
+import { smallImage } from "@/lib/small-image";
 import { Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -429,7 +430,7 @@ export function CatalogueManager({ view, initialStock = "all" }: Props) {
                         className="grid gap-4 p-5 md:grid-cols-[80px_1fr_140px_100px_190px] md:items-center"
                       >
                         <img
-                          src={product.images[0]}
+                          src={smallImage(product.images[0])}
                           alt=""
                           className="h-20 w-20 bg-product-surface object-contain mix-blend-multiply p-2"
                         />

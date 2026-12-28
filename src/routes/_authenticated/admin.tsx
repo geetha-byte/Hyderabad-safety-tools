@@ -1,3 +1,4 @@
+import { smallImage } from "@/lib/small-image";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { ArrowRight, Boxes, LoaderCircle, PackageCheck, PackageX, Star } from "lucide-react";
@@ -159,7 +160,11 @@ function DashboardPage() {
           <div className="divide-y divide-border">
             {outOfStock.slice(0, 8).map((product) => (
               <div key={product.id} className="flex items-center gap-3 p-4">
-                <img src={product.images[0]} alt="" className="h-10 w-10 object-contain" />
+                <img
+                  src={smallImage(product.images[0])}
+                  alt=""
+                  className="h-10 w-10 object-contain"
+                />
                 <div className="min-w-0">
                   <p className="truncate text-sm font-semibold">{product.name}</p>
                   <p className="truncate text-xs text-muted-foreground">{product.sku}</p>
