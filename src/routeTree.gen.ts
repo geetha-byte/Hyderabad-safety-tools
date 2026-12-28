@@ -11,6 +11,7 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AuthenticatedRouteRouteImport } from './routes/_authenticated/route'
+import { Route as AboutRouteImport } from './routes/about'
 import { Route as AuthRouteImport } from './routes/auth'
 import { Route as CartRouteImport } from './routes/cart'
 import { Route as PoliciesRouteImport } from './routes/policies'
@@ -18,6 +19,10 @@ import { Route as QuoteRouteImport } from './routes/quote'
 import { Route as ShopRouteImport } from './routes/shop'
 import { Route as WishlistRouteImport } from './routes/wishlist'
 import { Route as AuthenticatedAdminRouteImport } from './routes/_authenticated/admin'
+import { Route as AuthenticatedAdminCategoriesRouteImport } from './routes/_authenticated/admin-categories'
+import { Route as AuthenticatedAdminPoliciesRouteImport } from './routes/_authenticated/admin-policies'
+import { Route as AuthenticatedAdminProductsRouteImport } from './routes/_authenticated/admin-products'
+import { Route as AuthenticatedAdminQuotesRouteImport } from './routes/_authenticated/admin-quotes'
 import { Route as AuthenticatedAdminUsersRouteImport } from './routes/_authenticated/admin-users'
 import { Route as AuthSetupRouteImport } from './routes/auth_.setup'
 import { Route as ProductSlugRouteImport } from './routes/product.$slug'
@@ -29,6 +34,11 @@ const IndexRoute = IndexRouteImport.update({
 } as any)
 const AuthenticatedRouteRoute = AuthenticatedRouteRouteImport.update({
   id: '/_authenticated',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AboutRoute = AboutRouteImport.update({
+  id: '/about',
+  path: '/about',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AuthRoute = AuthRouteImport.update({
@@ -66,6 +76,30 @@ const AuthenticatedAdminRoute = AuthenticatedAdminRouteImport.update({
   path: '/admin',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AuthenticatedAdminCategoriesRoute =
+  AuthenticatedAdminCategoriesRouteImport.update({
+    id: '/admin-categories',
+    path: '/admin-categories',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
+const AuthenticatedAdminPoliciesRoute =
+  AuthenticatedAdminPoliciesRouteImport.update({
+    id: '/admin-policies',
+    path: '/admin-policies',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
+const AuthenticatedAdminProductsRoute =
+  AuthenticatedAdminProductsRouteImport.update({
+    id: '/admin-products',
+    path: '/admin-products',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
+const AuthenticatedAdminQuotesRoute =
+  AuthenticatedAdminQuotesRouteImport.update({
+    id: '/admin-quotes',
+    path: '/admin-quotes',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const AuthenticatedAdminUsersRoute = AuthenticatedAdminUsersRouteImport.update({
   id: '/admin-users',
   path: '/admin-users',
@@ -84,6 +118,7 @@ const ProductSlugRoute = ProductSlugRouteImport.update({
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/about': typeof AboutRoute
   '/auth': typeof AuthRoute
   '/cart': typeof CartRoute
   '/policies': typeof PoliciesRoute
@@ -91,12 +126,17 @@ export interface FileRoutesByFullPath {
   '/shop': typeof ShopRoute
   '/wishlist': typeof WishlistRoute
   '/admin': typeof AuthenticatedAdminRoute
+  '/admin-categories': typeof AuthenticatedAdminCategoriesRoute
+  '/admin-policies': typeof AuthenticatedAdminPoliciesRoute
+  '/admin-products': typeof AuthenticatedAdminProductsRoute
+  '/admin-quotes': typeof AuthenticatedAdminQuotesRoute
   '/admin-users': typeof AuthenticatedAdminUsersRoute
   '/auth/setup': typeof AuthSetupRoute
   '/product/$slug': typeof ProductSlugRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/about': typeof AboutRoute
   '/auth': typeof AuthRoute
   '/cart': typeof CartRoute
   '/policies': typeof PoliciesRoute
@@ -104,6 +144,10 @@ export interface FileRoutesByTo {
   '/shop': typeof ShopRoute
   '/wishlist': typeof WishlistRoute
   '/admin': typeof AuthenticatedAdminRoute
+  '/admin-categories': typeof AuthenticatedAdminCategoriesRoute
+  '/admin-policies': typeof AuthenticatedAdminPoliciesRoute
+  '/admin-products': typeof AuthenticatedAdminProductsRoute
+  '/admin-quotes': typeof AuthenticatedAdminQuotesRoute
   '/admin-users': typeof AuthenticatedAdminUsersRoute
   '/auth/setup': typeof AuthSetupRoute
   '/product/$slug': typeof ProductSlugRoute
@@ -112,6 +156,7 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/_authenticated': typeof AuthenticatedRouteRouteWithChildren
+  '/about': typeof AboutRoute
   '/auth': typeof AuthRoute
   '/cart': typeof CartRoute
   '/policies': typeof PoliciesRoute
@@ -119,6 +164,10 @@ export interface FileRoutesById {
   '/shop': typeof ShopRoute
   '/wishlist': typeof WishlistRoute
   '/_authenticated/admin': typeof AuthenticatedAdminRoute
+  '/_authenticated/admin-categories': typeof AuthenticatedAdminCategoriesRoute
+  '/_authenticated/admin-policies': typeof AuthenticatedAdminPoliciesRoute
+  '/_authenticated/admin-products': typeof AuthenticatedAdminProductsRoute
+  '/_authenticated/admin-quotes': typeof AuthenticatedAdminQuotesRoute
   '/_authenticated/admin-users': typeof AuthenticatedAdminUsersRoute
   '/auth_/setup': typeof AuthSetupRoute
   '/product/$slug': typeof ProductSlugRoute
@@ -127,6 +176,7 @@ export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/about'
     | '/auth'
     | '/cart'
     | '/policies'
@@ -134,12 +184,17 @@ export interface FileRouteTypes {
     | '/shop'
     | '/wishlist'
     | '/admin'
+    | '/admin-categories'
+    | '/admin-policies'
+    | '/admin-products'
+    | '/admin-quotes'
     | '/admin-users'
     | '/auth/setup'
     | '/product/$slug'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
+    | '/about'
     | '/auth'
     | '/cart'
     | '/policies'
@@ -147,6 +202,10 @@ export interface FileRouteTypes {
     | '/shop'
     | '/wishlist'
     | '/admin'
+    | '/admin-categories'
+    | '/admin-policies'
+    | '/admin-products'
+    | '/admin-quotes'
     | '/admin-users'
     | '/auth/setup'
     | '/product/$slug'
@@ -154,6 +213,7 @@ export interface FileRouteTypes {
     | '__root__'
     | '/'
     | '/_authenticated'
+    | '/about'
     | '/auth'
     | '/cart'
     | '/policies'
@@ -161,6 +221,10 @@ export interface FileRouteTypes {
     | '/shop'
     | '/wishlist'
     | '/_authenticated/admin'
+    | '/_authenticated/admin-categories'
+    | '/_authenticated/admin-policies'
+    | '/_authenticated/admin-products'
+    | '/_authenticated/admin-quotes'
     | '/_authenticated/admin-users'
     | '/auth_/setup'
     | '/product/$slug'
@@ -169,6 +233,7 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AuthenticatedRouteRoute: typeof AuthenticatedRouteRouteWithChildren
+  AboutRoute: typeof AboutRoute
   AuthRoute: typeof AuthRoute
   CartRoute: typeof CartRoute
   PoliciesRoute: typeof PoliciesRoute
@@ -193,6 +258,13 @@ declare module '@tanstack/react-router' {
       path: ''
       fullPath: '/'
       preLoaderRoute: typeof AuthenticatedRouteRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/about': {
+      id: '/about'
+      path: '/about'
+      fullPath: '/about'
+      preLoaderRoute: typeof AboutRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/auth': {
@@ -244,6 +316,34 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedAdminRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/admin-categories': {
+      id: '/_authenticated/admin-categories'
+      path: '/admin-categories'
+      fullPath: '/admin-categories'
+      preLoaderRoute: typeof AuthenticatedAdminCategoriesRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/admin-policies': {
+      id: '/_authenticated/admin-policies'
+      path: '/admin-policies'
+      fullPath: '/admin-policies'
+      preLoaderRoute: typeof AuthenticatedAdminPoliciesRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/admin-products': {
+      id: '/_authenticated/admin-products'
+      path: '/admin-products'
+      fullPath: '/admin-products'
+      preLoaderRoute: typeof AuthenticatedAdminProductsRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/admin-quotes': {
+      id: '/_authenticated/admin-quotes'
+      path: '/admin-quotes'
+      fullPath: '/admin-quotes'
+      preLoaderRoute: typeof AuthenticatedAdminQuotesRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/admin-users': {
       id: '/_authenticated/admin-users'
       path: '/admin-users'
@@ -270,11 +370,19 @@ declare module '@tanstack/react-router' {
 
 interface AuthenticatedRouteRouteChildren {
   AuthenticatedAdminRoute: typeof AuthenticatedAdminRoute
+  AuthenticatedAdminCategoriesRoute: typeof AuthenticatedAdminCategoriesRoute
+  AuthenticatedAdminPoliciesRoute: typeof AuthenticatedAdminPoliciesRoute
+  AuthenticatedAdminProductsRoute: typeof AuthenticatedAdminProductsRoute
+  AuthenticatedAdminQuotesRoute: typeof AuthenticatedAdminQuotesRoute
   AuthenticatedAdminUsersRoute: typeof AuthenticatedAdminUsersRoute
 }
 
 const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedAdminRoute: AuthenticatedAdminRoute,
+  AuthenticatedAdminCategoriesRoute: AuthenticatedAdminCategoriesRoute,
+  AuthenticatedAdminPoliciesRoute: AuthenticatedAdminPoliciesRoute,
+  AuthenticatedAdminProductsRoute: AuthenticatedAdminProductsRoute,
+  AuthenticatedAdminQuotesRoute: AuthenticatedAdminQuotesRoute,
   AuthenticatedAdminUsersRoute: AuthenticatedAdminUsersRoute,
 }
 
@@ -284,6 +392,7 @@ const AuthenticatedRouteRouteWithChildren =
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AuthenticatedRouteRoute: AuthenticatedRouteRouteWithChildren,
+  AboutRoute: AboutRoute,
   AuthRoute: AuthRoute,
   CartRoute: CartRoute,
   PoliciesRoute: PoliciesRoute,

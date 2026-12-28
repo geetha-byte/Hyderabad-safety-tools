@@ -1,6 +1,31 @@
 import * as z from "zod";
+function parseImageAssignments(
+  value: Record<string, string> | string | null,
+): Record<string, string> {
+  if (!value) return {};
+
+  let parsed: unknown = value;
+
+  if (typeof parsed === "string") {
+    try {
+      parsed = JSON.parse(parsed);
+    } catch {
+      return {};
+    }
+  }
+
+  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+    return {};
+  }
+
+  return Object.fromEntries(
+    Object.entries(parsed).filter(
+      ([key, image]) => !/^\d+$/.test(key) && typeof image === "string" && image.trim().length > 0,
+    ),
+  );
+}
 import { localDb } from "./local-db.server";
-import { requireLocalAdmin } from "./local-admin.server";
+import { requireLocalAdmin, requireLocalStaff } from "./local-admin.server";
 import { slugify, type Product, type ProductVariant } from "./catalog";
 import { productInput, type ProductInput } from "./product-input";
 import { parseProductCsv, findImportDuplicates } from "./product-csv";
@@ -16,6 +41,8 @@ type LocalProductRow = {
   price: string | number;
   sale_price: string | number | null;
   images: string[];
+  colour_images: Record<string, string> | string | null;
+  size_images: Record<string, string> | string | null;
   stock: number;
   sizes: string[];
   material: string;
@@ -48,7 +75,8 @@ function mapLocalProduct(row: LocalProductRow): Product {
     gstRate: Number(row.gst_rate),
     priceOnRequest: row.price_on_request,
     ...(row.sale_price === null ? {} : { salePrice: Number(row.sale_price) }),
-    images: row.images,
+    colourImages: parseImageAssignments(row.colour_images),
+    sizeImages: parseImageAssignments(row.size_images),
     stock: row.stock,
     trackVariantStock: row.track_variant_stock,
     trackVariantPricing: row.track_variant_pricing,
@@ -64,6 +92,7 @@ function mapLocalProduct(row: LocalProductRow): Product {
     isPublished: row.is_published,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
+    images: row.images,
     imagePaths: row.images,
   };
 }
@@ -86,7 +115,7 @@ export async function listLocalPublicProducts(): Promise<Product[]> {
 }
 
 export async function listLocalAdminProducts(): Promise<Product[]> {
-  await requireLocalAdmin();
+  await requireLocalStaff();
   const rows = await localDb<LocalProductRow[]>`
     SELECT p.*,
       COALESCE((
@@ -115,13 +144,11 @@ async function requireActiveCategory(slug: string) {
 }
 
 export async function saveLocalProduct(input: ProductInput) {
-  await requireLocalAdmin();
+  await requireLocalStaff();
   const data = productInput.parse(input);
   await requireActiveCategory(data.category);
 
-  const variants = (data.trackVariantStock || data.trackVariantPricing)
-    ? (data.variants ?? [])
-    : [];
+  const variants = data.trackVariantStock || data.trackVariantPricing ? (data.variants ?? []) : [];
   const totalStock = data.trackVariantStock
     ? variants.reduce((total, variant) => total + variant.stock, 0)
     : data.stock;
@@ -138,6 +165,8 @@ export async function saveLocalProduct(input: ProductInput) {
     price_on_request: data.priceOnRequest ?? false,
     sale_price: data.salePrice,
     images: data.images,
+    colour_images: JSON.stringify(parseImageAssignments(data.colourImages ?? {})),
+    size_images: JSON.stringify(parseImageAssignments(data.sizeImages ?? {})),
     stock: totalStock,
     track_variant_stock: data.trackVariantStock ?? false,
     track_variant_pricing: data.trackVariantPricing ?? false,
@@ -163,6 +192,8 @@ export async function saveLocalProduct(input: ProductInput) {
           description = ${values.description}, price = ${values.price},
           gst_rate = ${values.gst_rate}, price_on_request = ${values.price_on_request},
           sale_price = ${values.sale_price}, images = ${values.images},
+          colour_images = ${values.colour_images}::jsonb,
+          size_images = ${values.size_images}::jsonb,
           stock = ${values.stock},
           track_variant_stock = ${values.track_variant_stock},
           track_variant_pricing = ${values.track_variant_pricing},
@@ -181,13 +212,13 @@ export async function saveLocalProduct(input: ProductInput) {
       const result = await tx`
         INSERT INTO public.products (
           slug, name, sku, category, brand, description, price, gst_rate,
-          price_on_request, sale_price, images, stock, sizes, material,
+          price_on_request, sale_price, images, colour_images, size_images, stock, sizes, material,
           colour, features, added_days, sold, featured, is_demo,
           track_variant_stock, track_variant_pricing, is_published, updated_at
         ) VALUES (
           ${values.slug}, ${values.name}, ${values.sku}, ${values.category},
           ${values.brand}, ${values.description}, ${values.price}, ${values.gst_rate},
-          ${values.price_on_request}, ${values.sale_price}, ${values.images},
+          ${values.price_on_request}, ${values.sale_price}, ${values.images}, ${values.colour_images}::jsonb, ${values.size_images}::jsonb,
           ${values.stock}, ${values.sizes}, ${values.material}, ${values.colour},
           ${values.features}, ${values.added_days}, ${values.sold},
           ${values.featured}, ${values.is_demo},
@@ -210,8 +241,8 @@ export async function saveLocalProduct(input: ProductInput) {
           VALUES (
             ${productId}, ${variant.colour}, ${variant.size},
             ${data.trackVariantStock ? variant.stock : 0},
-            ${data.trackVariantPricing ? variant.price ?? null : null},
-            ${data.trackVariantPricing ? variant.salePrice ?? null : null}
+            ${data.trackVariantPricing ? (variant.price ?? null) : null},
+            ${data.trackVariantPricing ? (variant.salePrice ?? null) : null}
           )
         `;
       }
@@ -222,7 +253,7 @@ export async function saveLocalProduct(input: ProductInput) {
 }
 
 export async function setLocalProductPublished(input: { id: string; isPublished: boolean }) {
-  await requireLocalAdmin();
+  await requireLocalStaff();
 
   const data = z
     .object({
@@ -259,7 +290,7 @@ export async function deleteLocalProduct(input: { id: string }) {
 }
 
 export async function importLocalProductCsv(csv: string) {
-  await requireLocalAdmin();
+  await requireLocalStaff();
 
   const activeCategories = await localDb<{ slug: string; name: string }[]>`
   SELECT slug, name FROM public.categories WHERE is_active = TRUE

@@ -1,5 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Grid2X2, List, SlidersHorizontal, X } from "lucide-react";
 import { categoryName, filterProducts, type SortKey } from "@/lib/catalog";
 import { useQuery } from "@tanstack/react-query";
@@ -82,6 +82,22 @@ const categorySeo: Record<string, { title: string; description: string }> = {
   },
 };
 
+// Categories added in the admin have no entry above; build theirs from the name and description.
+function adminCategorySeo(category: { name: string; description?: string | null }) {
+  return {
+    title: `${category.name} in Hyderabad | Manoj Enterprises`,
+    description:
+      category.description?.trim() ||
+      `Browse ${category.name} products from Manoj Enterprises in Hyderabad. Request prices and bulk quotes, with delivery across India.`,
+  };
+}
+
+function metaDescription(text: string) {
+  if (text.length <= 160) return text;
+  const cut = text.slice(0, 157);
+  return `${cut.slice(0, cut.lastIndexOf(" "))}...`;
+}
+
 export const Route = createFileRoute("/shop")({
   validateSearch: (
     s: Record<string, unknown>,
@@ -89,13 +105,28 @@ export const Route = createFileRoute("/shop")({
     q: typeof s["q"] === "string" && s["q"] ? s["q"] : undefined,
     cat: typeof s["cat"] === "string" && s["cat"] ? s["cat"] : undefined,
   }),
-  head: ({ match }) => {
+  loaderDeps: ({ search }) => ({ cat: search.cat }),
+  loader: async ({ context, deps }) => {
+    const all = await context.queryClient
+      .ensureQueryData({
+        queryKey: ["storefront-categories"],
+        queryFn: () => listLocalCategories(),
+      })
+      .catch(() => []);
+    const found = all.find((c) => c.slug === deps.cat);
+    return { category: found ? { name: found.name, description: found.description } : null };
+  },
+  head: ({ match, loaderData }) => {
     const slug = match.search.cat;
-    const seo = slug ? categorySeo[slug] : undefined;
+    const added = loaderData?.category;
+    const seo = slug
+      ? (categorySeo[slug] ?? (added ? adminCategorySeo(added) : undefined))
+      : undefined;
     const title = seo?.title ?? "Shop Industrial Safety Products in Hyderabad | Manoj Enterprises";
-    const description =
+    const description = metaDescription(
       seo?.description ??
-      "Browse industrial safety equipment, PPE, fire safety products, safety shoes and workplace protection supplies from Manoj Enterprises.";
+        "Browse industrial safety equipment, PPE, fire safety products, safety shoes and workplace protection supplies from Manoj Enterprises.",
+    );
     const canonical =
       seo && slug
         ? `https://manojenterprises.shop/shop?cat=${encodeURIComponent(slug)}`
@@ -119,7 +150,9 @@ export const Route = createFileRoute("/shop")({
   component: Shop,
 });
 
-const PER_PAGE = 9;
+const PER_PAGE = 12;
+// How far the visitor got, so Back from a product returns to the same place.
+let lastSeen = { key: "", shown: PER_PAGE };
 
 function Shop() {
   const { data: products } = useSuspenseQuery(productsQueryOptions);
@@ -128,6 +161,12 @@ function Shop() {
     queryKey: ["storefront-categories"],
     queryFn: () => fetchCategories(),
   });
+  const nameOf = (slug: string) =>
+    categories.find((c) => c.slug === slug)?.name ?? categoryName(slug);
+  const introOf = (slug: string) => {
+    const added = categories.find((c) => c.slug === slug);
+    return (categorySeo[slug] ?? (added ? adminCategorySeo(added) : undefined))?.description;
+  };
   const brands = Array.from(new Set(products.map((p) => p.brand)));
   const { q: q0, cat } = Route.useSearch();
   const [q, setQ] = useState(q0 ?? "");
@@ -137,19 +176,39 @@ function Shop() {
   const [max, setMax] = useState(6000);
   const [sort, setSort] = useState<SortKey>("featured");
   const [view, setView] = useState<"grid" | "list">("grid");
-  const [shown, setShown] = useState(PER_PAGE);
+  const [shown, setShown] = useState(() =>
+    lastSeen.key === `${q0}|${cat}` ? lastSeen.shown : PER_PAGE,
+  );
+  const loadMoreRef = useRef<HTMLDivElement>(null);
   const [drawer, setDrawer] = useState(false);
   const [lastKey, setLastKey] = useState(`${q0}|${cat}`);
   if (`${q0}|${cat}` !== lastKey) {
     setLastKey(`${q0}|${cat}`);
     setQ(q0 ?? "");
     setCats(cat ? [cat] : []);
+    setShown(PER_PAGE);
   }
 
   const list = useMemo(
     () => filterProducts(products, { q, cats, brands: bs, inStock, max, sort }),
     [products, q, cats, bs, inStock, max, sort],
   );
+  useEffect(() => {
+    lastSeen = { key: lastKey, shown };
+  }, [lastKey, shown]);
+  // Loads the next products shortly before the visitor reaches the end.
+  useEffect(() => {
+    const target = loadMoreRef.current;
+    if (!target) return;
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (entry?.isIntersecting) setShown((count) => count + PER_PAGE);
+      },
+      { rootMargin: "3000px 0px 600px 0px" },
+    );
+    observer.observe(target);
+    return () => observer.disconnect();
+  }, [shown, list.length]);
   const toggle = (arr: string[], set: (v: string[]) => void, v: string) =>
     set(arr.includes(v) ? arr.filter((x) => x !== v) : [...arr, v]);
   const clear = () => {
@@ -160,7 +219,7 @@ function Shop() {
     setMax(6000);
   };
   const chips = [
-    ...cats.map((c) => ({ l: categoryName(c), x: () => toggle(cats, setCats, c) })),
+    ...cats.map((c) => ({ l: nameOf(c), x: () => toggle(cats, setCats, c) })),
     ...bs.map((b) => ({ l: b, x: () => toggle(bs, setBs, b) })),
     ...(inStock ? [{ l: "In stock", x: () => setInStock(false) }] : []),
     ...(max < 6000 ? [{ l: `Under ₹${max}`, x: () => setMax(6000) }] : []),
@@ -213,15 +272,6 @@ function Shop() {
           className="w-full accent-accent"
         />
       </div>
-      <label className="flex cursor-pointer items-center gap-2 text-sm font-semibold">
-        <input
-          type="checkbox"
-          className="accent-accent"
-          checked={inStock}
-          onChange={(e) => setInStock(e.target.checked)}
-        />{" "}
-        In stock only
-      </label>
     </div>
   );
 
@@ -234,11 +284,11 @@ function Shop() {
         / Shop
       </nav>
       <h1 className="mb-2 text-2xl font-bold">
-        {cats.length === 1 ? categoryName(cats[0] ?? "") : "All Safety Products"}
+        {cats.length === 1 ? nameOf(cats[0] ?? "") : "All Safety Products"}
       </h1>
-      {cats.length === 1 && categorySeo[cats[0] ?? ""] ? (
+      {cats.length === 1 && introOf(cats[0] ?? "") ? (
         <p className="mb-6 max-w-4xl text-sm leading-6 text-muted-foreground">
-          {categorySeo[cats[0] ?? ""]?.description}
+          {introOf(cats[0] ?? "")}
         </p>
       ) : (
         <div className="mb-6" />
@@ -325,13 +375,12 @@ function Shop() {
             </div>
           )}
           {shown < list.length && (
-            <div className="mt-10 text-center">
-              <button
-                onClick={() => setShown(shown + PER_PAGE)}
-                className="rounded-none bg-primary px-8 py-3 font-semibold text-primary-foreground hover:bg-accent"
-              >
-                Load more
-              </button>
+            <div
+              ref={loadMoreRef}
+              role="status"
+              className="mt-10 text-center text-sm text-muted-foreground [overflow-anchor:none]"
+            >
+              Loading more products…
             </div>
           )}
         </div>

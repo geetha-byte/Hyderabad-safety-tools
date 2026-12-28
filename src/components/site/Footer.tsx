@@ -6,7 +6,7 @@ import { Logo } from "./Header";
 
 export function Footer() {
   return (
-    <footer className="bg-navy-deep text-navy-deep-foreground">
+    <footer className="[overflow-anchor:none] bg-navy-deep text-navy-deep-foreground">
       <div className="container-x grid gap-8 py-10 sm:grid-cols-2 xl:grid-cols-4">
         <div className="space-y-4">
           <div className="[&_span]:text-navy-deep-foreground [&_.text-accent]:text-accent">
@@ -32,6 +32,11 @@ export function Footer() {
         <div>
           <h3 className="mb-4 font-bold">Customer Support</h3>
           <ul className="space-y-2 text-sm opacity-80">
+            <li>
+              <Link to="/about" className="hover:text-accent">
+                About Us
+              </Link>
+            </li>
             <li>
               <Link to="/policies" search={{ p: "shipping" }} className="hover:text-accent">
                 Shipping & Returns
@@ -85,7 +90,7 @@ export function Footer() {
         </div>
       </div>
       <div className="border-t border-navy-deep-foreground/15 px-4 py-5 text-center text-xs opacity-60">
-        © {new Date().getFullYear()} Manoj Enterprises · Product listings shown are demo content.
+        © {new Date().getFullYear()} Manoj Enterprises
       </div>
     </footer>
   );

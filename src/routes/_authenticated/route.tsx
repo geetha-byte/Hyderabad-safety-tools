@@ -1,4 +1,5 @@
 import { createFileRoute, Outlet, redirect } from "@tanstack/react-router";
+import { AdminShell } from "@/components/admin/AdminShell";
 import { localCurrentSession } from "@/lib/local-auth-api.functions";
 
 export const Route = createFileRoute("/_authenticated")({
@@ -13,5 +14,9 @@ export const Route = createFileRoute("/_authenticated")({
       });
     }
   },
-  component: () => <Outlet />,
+  component: () => (
+    <AdminShell>
+      <Outlet />
+    </AdminShell>
+  ),
 });

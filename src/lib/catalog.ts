@@ -30,6 +30,8 @@ export type Product = {
   salePrice?: number;
   gstRate: number;
   images: string[];
+  colourImages?: Record<string, string>;
+  sizeImages?: Record<string, string>;
   stock: number;
   sizes?: string[];
   material: string;

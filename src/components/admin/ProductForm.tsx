@@ -27,6 +27,8 @@ const blank: ProductInput = {
   salePrice: null,
   gstRate: 18,
   images: [],
+  colourImages: {},
+  sizeImages: {},
   stock: 0,
   sizes: [],
   material: "",
@@ -130,6 +132,8 @@ export function ProductForm({
           salePrice: product.salePrice ?? null,
           gstRate: product.gstRate ?? 18,
           images: product.imagePaths ?? product.images,
+          colourImages: product.colourImages ?? {},
+          sizeImages: product.sizeImages ?? {},
           stock: product.stock,
           sizes: product.sizes ?? [],
           material: product.material,
@@ -383,11 +387,22 @@ export function ProductForm({
     try {
       const result = await enhanceImageFn({ data: { imagePath } });
 
-      setForm((current) => ({
-        ...current,
-        images: current.images.map((image, i) => (i === index ? result.path : image)),
-      }));
-
+       setForm((current) => ({
+  ...current,
+  images: current.images.map((image, i) => (i === index ? result.path : image)),
+  colourImages: Object.fromEntries(
+    Object.entries(current.colourImages ?? {}).map(([colour, assignedImage]) => [
+      colour,
+      assignedImage === imagePath ? result.path : assignedImage,
+    ]),
+  ),
+  sizeImages: Object.fromEntries(
+    Object.entries(current.sizeImages ?? {}).map(([size, assignedImage]) => [
+      size,
+      assignedImage === imagePath ? result.path : assignedImage,
+    ]),
+  ),
+}));
       setPreviews((current) => current.map((image, i) => (i === index ? result.path : image)));
 
       toast.success(
@@ -840,13 +855,27 @@ export function ProductForm({
                 variant="destructive"
                 size="icon"
                 aria-label={`Remove photo ${index + 1}`}
+
                 onClick={() => {
-                  set(
-                    "images",
-                    form.images.filter((_, i) => i !== index),
-                  );
-                  setPreviews(previews.filter((_, i) => i !== index));
-                }}
+  const removedImage = form.images[index];
+
+  setForm((current) => ({
+    ...current,
+    images: current.images.filter((_, i) => i !== index),
+    colourImages: Object.fromEntries(
+      Object.entries(current.colourImages ?? {}).filter(
+        ([, imagePath]) => imagePath !== removedImage,
+      ),
+    ),
+    sizeImages: Object.fromEntries(
+      Object.entries(current.sizeImages ?? {}).filter(
+        ([, imagePath]) => imagePath !== removedImage,
+      ),
+    ),
+  }));
+
+  setPreviews((current) => current.filter((_, i) => i !== index));
+}}
                 className="absolute right-1 top-1 h-7 w-7"
               >
                 <X className="h-4 w-4" />
@@ -882,6 +911,84 @@ export function ProductForm({
           </label>
         </div>
         <p className="text-xs text-muted-foreground">JPG, PNG or WebP. Up to 5 MB each.</p>
+
+        {variantColours.length > 0 && form.images.length > 0 && (
+          <div className="space-y-3 rounded-md border border-border p-4">
+            <div>
+              <p className="font-semibold">Assign photos to colours</p>
+              <p className="text-xs text-muted-foreground">
+                Choose which uploaded photo should appear when a customer selects each colour.
+              </p>
+            </div>
+            {variantColours.map((colour) => (
+              <div key={colour} className="grid gap-2 sm:grid-cols-[1fr_1fr] sm:items-center">
+                <Label htmlFor={`colour-image-${colour}`}>{colour}</Label>
+                <select
+                  id={`colour-image-${colour}`}
+                  value={form.colourImages?.[colour] ?? ""}
+                  onChange={(e) =>
+                    setForm((current) => {
+                      const colourImages = { ...(current.colourImages ?? {}) };
+                      if (e.target.value) {
+                        colourImages[colour] = e.target.value;
+                      } else {
+                        delete colourImages[colour];
+                      }
+                      return { ...current, colourImages };
+                    })
+                  }
+                  className="h-10 w-full border border-input bg-background px-3 text-sm"
+                >
+                  <option value="">Use default product photo</option>
+                  {form.images.map((image, index) => (
+                    <option key={`${image}-${index}`} value={image}>
+                      Photo {index + 1}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            ))}
+          </div>
+        )}
+
+        {variantSizes.length > 0 && form.images.length > 0 && (
+          <div className="space-y-3 rounded-md border border-border p-4">
+            <div>
+              <p className="font-semibold">Assign photos to sizes</p>
+              <p className="text-xs text-muted-foreground">
+                Choose which uploaded photo should appear when a customer selects each size.
+              </p>
+            </div>
+            {variantSizes.map((size) => (
+              <div key={size} className="grid gap-2 sm:grid-cols-[1fr_1fr] sm:items-center">
+                <Label htmlFor={`size-image-${size}`}>{size}</Label>
+                <select
+                  id={`size-image-${size}`}
+                  value={form.sizeImages?.[size] ?? ""}
+                  onChange={(e) =>
+                    setForm((current) => {
+                      const sizeImages = { ...(current.sizeImages ?? {}) };
+                      if (e.target.value) {
+                        sizeImages[size] = e.target.value;
+                      } else {
+                        delete sizeImages[size];
+                      }
+                      return { ...current, sizeImages };
+                    })
+                  }
+                  className="h-10 w-full border border-input bg-background px-3 text-sm"
+                >
+                  <option value="">Use default product photo</option>
+                  {form.images.map((image, index) => (
+                    <option key={`${image}-${index}`} value={image}>
+                      Photo {index + 1}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            ))}
+          </div>
+        )}
       </div>
 
       <label className="flex items-center gap-3 text-sm font-semibold">

@@ -7,9 +7,9 @@ import { productsQueryOptions } from "@/lib/products";
 export const Route = createFileRoute("/wishlist")({
   head: () => ({
     meta: [
-      { title: "Wishlist – Hyderabad Safety Tools" },
+      { title: "Wishlist – Manoj Enterprises" },
       { name: "description", content: "Your saved safety products." },
-      { property: "og:title", content: "Wishlist – Hyderabad Safety Tools" },
+      { property: "og:title", content: "Wishlist – Manoj Enterprises" },
       { property: "og:description", content: "Your saved safety products." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },

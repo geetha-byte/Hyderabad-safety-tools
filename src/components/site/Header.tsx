@@ -1,6 +1,15 @@
 import { Link, useNavigate, useLocation } from "@tanstack/react-router";
 import { useState } from "react";
-import { Heart, Menu, MessageCircle, Search, ShieldCheck, ShoppingCart, X } from "lucide-react";
+import {
+  Heart,
+  Menu,
+  MessageCircle,
+  Phone,
+  Search,
+  ShieldCheck,
+  ShoppingCart,
+  X,
+} from "lucide-react";
 import { useStore, WHATSAPP } from "@/lib/store";
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { productsQueryOptions } from "@/lib/products";
@@ -105,16 +114,26 @@ export function Header() {
           <Link to="/" className={location.pathname === "/" ? "text-accent" : "hover:text-accent"}>
             Home
           </Link>
-          <Link to="/shop" className="hover:text-accent">
+          <Link
+            to="/about"
+            className={`whitespace-nowrap ${location.pathname === "/about" ? "text-accent" : "hover:text-accent"}`}
+          >
+            About Us
+          </Link>
+          <Link to="/shop" className="whitespace-nowrap hover:text-accent">
             All Products
           </Link>
-          <Link to="/wishlist" className="whitespace-nowrap hover:text-accent">
-            Saved Products
-          </Link>
         </nav>
+        <a
+          href="tel:+918978433246"
+          className="ml-auto hidden items-center gap-2 whitespace-nowrap text-sm font-bold hover:text-accent lg:inline-flex"
+        >
+          <Phone className="h-4 w-4 text-accent" />
+          +91 89784 33246
+        </a>
         <Button
           asChild
-          className="ml-auto hidden rounded-md bg-accent text-accent-foreground hover:bg-accent/90 xl:inline-flex"
+          className="hidden rounded-md bg-accent text-accent-foreground hover:bg-accent/90 xl:inline-flex"
         >
           <Link to="/quote">
             <MessageCircle className="h-4 w-4" />
@@ -122,6 +141,11 @@ export function Header() {
           </Link>
         </Button>
         <div className="ml-auto flex shrink-0 gap-1 lg:ml-0">
+          <Button asChild variant="ghost" size="icon" className="text-accent lg:hidden" aria-label="Call us">
+            <a href="tel:+918978433246">
+              <Phone className="h-5 w-5" />
+            </a>
+          </Button>
           <Button asChild variant="ghost" size="icon" className="relative" aria-label="Wishlist">
             <Link to="/wishlist">
               <Heart className="h-5 w-5" />
@@ -156,9 +180,12 @@ export function Header() {
                 <X />
               </Button>
             </div>
-            <div className="flex gap-4 border-y border-border p-4 text-sm font-semibold">
+            <div className="flex flex-wrap gap-4 border-y border-border p-4 text-sm font-semibold">
               <Link to="/" onClick={() => setMobile(false)}>
                 Home
+              </Link>
+              <Link to="/about" onClick={() => setMobile(false)}>
+                About Us
               </Link>
               <Link to="/quote" onClick={() => setMobile(false)} className="text-accent">
                 Bulk Quote

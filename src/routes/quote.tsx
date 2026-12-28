@@ -1,25 +1,35 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
-import { MessageCircle, Trash2 } from "lucide-react";
+import { MessageCircle, Minus, Plus } from "lucide-react";
 import { useStore } from "@/lib/store";
+import { cartLineKey } from "@/lib/product-options";
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { productsQueryOptions } from "@/lib/products";
-import {
-  submitLocalQuote,
-  createQuoteDownloadReference,
-  notifyQuoteDownload,
-} from "@/lib/local-quotes.functions";
+import { submitLocalQuote, createQuoteDownloadReference } from "@/lib/local-quotes.functions";
 import { downloadQuotePdf } from "@/lib/quote-pdf";
 
 export const Route = createFileRoute("/quote")({
-  validateSearch: (s: Record<string, unknown>): { product?: string } => {
-    const product = s["product"];
-
-    return typeof product === "string" ? { product } : {};
+  validateSearch: (
+    s: Record<string, unknown>,
+  ): { product?: string; size?: string; colour?: string } => {
+    const text = (key: string) => {
+      const value = s[key];
+      return typeof value === "string" || typeof value === "number" ? String(value) : "";
+    };
+    // Older links joined the choices to the name: "Name · Size 8 · Colour Black".
+    const old = /^(.*?)(?: · Size (.*?))?(?: · Colour (.*))?$/.exec(text("product"));
+    const product = old?.[1] ?? "";
+    const size = text("size") || old?.[2] || "";
+    const colour = text("colour") || old?.[3] || "";
+    return {
+      ...(product ? { product } : {}),
+      ...(size ? { size } : {}),
+      ...(colour ? { colour } : {}),
+    };
   },
   head: () => ({
     meta: [
-      { title: "Request a Bulk Quote – Hyderabad Safety Tools" },
+      { title: "Request a Bulk Quote – Manoj Enterprises" },
       {
         name: "description",
         content: "Get bulk and corporate pricing on PPE and industrial safety equipment.",
@@ -32,9 +42,75 @@ export const Route = createFileRoute("/quote")({
 const field =
   "h-12 w-full rounded-none border border-input bg-card px-4 text-sm outline-none focus:border-accent";
 
+const MAX_QTY = 100000;
+
+function QuantityBox({
+  name,
+  value,
+  disabled,
+  onChange,
+}: {
+  name: string;
+  value: number;
+  disabled: boolean;
+  onChange: (qty: number) => void;
+}) {
+  // Holds what is being typed, so the box can be empty for a moment.
+  const [draft, setDraft] = useState<string | null>(null);
+  const change = (qty: number) => {
+    setDraft(null);
+    onChange(Math.min(MAX_QTY, Math.max(1, qty)));
+  };
+  const button = "grid h-11 w-11 place-items-center disabled:opacity-40";
+  return (
+    <div className="flex shrink-0 items-center border border-border bg-card">
+      <button
+        type="button"
+        aria-label={`Decrease quantity of ${name}`}
+        disabled={disabled || value <= 1}
+        onClick={() => change(value - 1)}
+        className={button}
+      >
+        <Minus className="h-4 w-4" />
+      </button>
+      <input
+        aria-label={`Quantity of ${name}`}
+        inputMode="numeric"
+        disabled={disabled}
+        value={draft ?? String(value)}
+        onFocus={(e) => e.target.select()}
+        onChange={(e) => {
+          const digits = e.target.value.replace(/\D/g, "").slice(0, 6);
+          setDraft(digits);
+          if (Number(digits) > 0) onChange(Math.min(MAX_QTY, Number(digits)));
+        }}
+        onBlur={() => setDraft(null)}
+        onKeyDown={(e) => {
+          // Enter confirms the number instead of sending the form.
+          if (e.key === "Enter") {
+            e.preventDefault();
+            e.currentTarget.blur();
+          }
+        }}
+        className="h-11 w-16 bg-transparent text-center text-base font-bold outline-none focus:ring-2 focus:ring-accent"
+      />
+      <button
+        type="button"
+        aria-label={`Increase quantity of ${name}`}
+        disabled={disabled || value >= MAX_QTY}
+        onClick={() => change(value + 1)}
+        className={button}
+      >
+        <Plus className="h-4 w-4" />
+      </button>
+    </div>
+  );
+}
+
 function Quote() {
-  const { product } = Route.useSearch();
-  const { cart } = useStore();
+  const { product, size, colour } = Route.useSearch();
+  const { cart, setQty } = useStore();
+  const [selectedQty, setSelectedQty] = useState(1);
   const { data: products } = useSuspenseQuery(productsQueryOptions);
 
   const [form, setForm] = useState({
@@ -69,21 +145,18 @@ function Quote() {
     ? products.find((p) => p.slug === product || p.name === product)
     : undefined;
 
+  const selectedItem = selectedProduct && {
+    id: selectedProduct.id,
+    name: selectedProduct.name,
+    sku: selectedProduct.sku,
+    qty: selectedQty,
+    size,
+    colour,
+  };
   const items =
-    cartItems.length > 0
-      ? cartItems
-      : selectedProduct
-        ? [
-            {
-              id: selectedProduct.id,
-              name: selectedProduct.name,
-              sku: selectedProduct.sku,
-              qty: 1,
-              size: undefined,
-              colour: undefined,
-            },
-          ]
-        : [];
+    selectedItem && !cartItems.some((item) => cartLineKey(item) === cartLineKey(selectedItem))
+      ? [selectedItem, ...cartItems]
+      : cartItems;
 
   useEffect(() => {
     setSavedQuote("");
@@ -130,15 +203,6 @@ function Quote() {
       });
 
       await downloadQuotePdf({ ...result, downloadNumber });
-
-      // Notify the admin without interrupting the customer's download.
-      try {
-        await notifyQuoteDownload({
-          data: { quoteId: result.id, downloadNumber },
-        });
-      } catch (notificationError) {
-        console.error("Quotation notification email failed:", notificationError);
-      }
 
       setSavedQuote(result.id);
     } catch (error) {
@@ -206,7 +270,10 @@ function Quote() {
 
           {items.length === 0 ? (
             <p className="rounded border border-border p-4 text-sm text-muted-foreground">
-              Your cart is empty. Please add products before requesting a quote.
+              No product selected yet. Open a product and press "Request price".{" "}
+              <Link to="/shop" className="font-semibold text-accent underline">
+                See all products
+              </Link>
             </p>
           ) : (
             <div className="space-y-3">
@@ -221,7 +288,19 @@ function Quote() {
                     {item.size && <p className="text-xs">Size: {item.size}</p>}
                     {item.colour && <p className="text-xs">Colour: {item.colour}</p>}
                   </div>
-                  <p className="shrink-0 text-sm font-semibold">Qty: {item.qty}</p>
+                  <QuantityBox
+                    name={item.name}
+                    value={item.qty}
+                    disabled={saving}
+                    onChange={(qty) => {
+                      if (item === selectedItem) {
+                        setSelectedQty(qty);
+                        setSavedQuote("");
+                      } else {
+                        setQty(item.id, item.size, qty, item.colour);
+                      }
+                    }}
+                  />
                 </div>
               ))}
             </div>

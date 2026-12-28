@@ -1,4 +1,4 @@
-import { requireLocalAdmin } from "./local-admin.server";
+import { requireLocalStaff } from "./local-admin.server";
 import { writeFile, mkdir } from "node:fs/promises";
 import path from "node:path";
 import { randomUUID } from "node:crypto";
@@ -64,7 +64,7 @@ const imageUploadSchema = z.object({
 export const uploadLocalProductImage = createServerFn({ method: "POST" })
   .inputValidator((input: unknown) => imageUploadSchema.parse(input))
   .handler(async ({ data }) => {
-    await requireLocalAdmin();
+    await requireLocalStaff();
 
     const buffer = Buffer.from(data.base64, "base64");
     const isJpeg =
@@ -118,7 +118,7 @@ const enhanceImageSchema = z.object({
 export const enhanceLocalProductImage = createServerFn({ method: "POST" })
   .inputValidator((input: unknown) => enhanceImageSchema.parse(input))
   .handler(async ({ data }) => {
-    await requireLocalAdmin();
+    await requireLocalStaff();
 
     const imageDir = path.join(process.cwd(), "public", "images", "products");
     const outputImageDir = path.join(process.cwd(), ".output", "public", "images", "products");

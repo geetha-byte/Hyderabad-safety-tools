@@ -7,6 +7,7 @@ type QuoteItems = {
     sku: string;
     quantity: number;
     total: number;
+    needsPrice?: boolean;
   }[];
   grandTotal: number;
 };
@@ -35,7 +36,7 @@ const escapeHtml = (value: unknown) =>
       })[char]!,
   );
 
-export async function sendQuoteDownloadNotification(quoteId: string, downloadNumber: string) {
+export async function sendNewQuoteNotification(quoteId: string) {
   const [quote] = await localDb<QuoteRecord[]>`
     SELECT id, customer_name, company_name, email, mobile,
            notes, items, created_at
@@ -77,6 +78,14 @@ export async function sendQuoteDownloadNotification(quoteId: string, downloadNum
       maximumFractionDigits: 2,
     })}`;
 
+  const unpriced = quoteItems.lines.filter((line) => line.needsPrice).length;
+  const totalText =
+    unpriced === quoteItems.lines.length
+      ? "Needs price"
+      : unpriced > 0
+        ? `${money(quoteItems.grandTotal)} (${unpriced} of ${quoteItems.lines.length} products need a price and are not included)`
+        : money(quoteItems.grandTotal);
+
   const productRows = quoteItems.lines
     .map(
       (line) => `
@@ -84,7 +93,7 @@ export async function sendQuoteDownloadNotification(quoteId: string, downloadNum
       <td>${escapeHtml(line.name)}</td>
       <td>${escapeHtml(line.sku)}</td>
       <td>${escapeHtml(line.quantity)}</td>
-      <td>${money(line.total)}</td>
+      <td>${line.needsPrice ? "<strong>Needs price</strong>" : money(line.total)}</td>
     </tr>
   `,
     )
@@ -94,22 +103,20 @@ export async function sendQuoteDownloadNotification(quoteId: string, downloadNum
     from: `"Manoj Enterprises" <${from}>`,
     to: "manojenterprisesinfo@gmail.com",
     replyTo: quote.email,
-    subject: `Quotation PDF download – ${downloadNumber}`,
+    subject: `New quote request – ${quote.customer_name}`.replace(/[\r\n]+/g, " "),
     text: [
-      "A customer has requested and initiated a quotation PDF download.",
-      `Download No: ${downloadNumber}`,
+      "A customer has sent a new quote request.",
       `Reference: ${quote.id}`,
       `Customer: ${quote.customer_name}`,
       `Company: ${quote.company_name || "Not provided"}`,
       `Email: ${quote.email}`,
       `Mobile: ${quote.mobile}`,
-      `Total: ${money(quoteItems.grandTotal)}`,
+      `Total: ${totalText}`,
       `Notes: ${quote.notes || "None"}`,
     ].join("\n"),
     html: `
-      <h2>Quotation PDF Download Notification</h2>
-      <p>A customer has requested and initiated a quotation PDF download.</p>
-      <p><strong>Download No:</strong> ${escapeHtml(downloadNumber)}</p>
+      <h2>New quote request</h2>
+      <p>A customer has sent a new quote request. <a href="https://manojenterprises.shop/admin-quotes">Open it in the admin</a></p>
       <p><strong>Reference:</strong> ${escapeHtml(quote.id)}</p>
       <p><strong>Customer:</strong> ${escapeHtml(quote.customer_name)}</p>
       <p><strong>Company:</strong> ${escapeHtml(quote.company_name || "Not provided")}</p>
@@ -121,8 +128,22 @@ export async function sendQuoteDownloadNotification(quoteId: string, downloadNum
         <tr><th>Product</th><th>SKU</th><th>Quantity</th><th>Total</th></tr>
         ${productRows}
       </table>
-      <h3>Grand Total: ${money(quoteItems.grandTotal)}</h3>
+      <h3>Grand Total: ${totalText}</h3>
       <p><strong>Customer notes:</strong> ${escapeHtml(quote.notes || "None")}</p>
     `,
   });
+}
+
+// Runs in the background so the customer never waits for, or sees errors from, email.
+export async function notifyNewQuote(quoteId: string) {
+  for (const waitSeconds of [0, 30, 120]) {
+    await new Promise((resolve) => setTimeout(resolve, waitSeconds * 1000));
+    try {
+      await sendNewQuoteNotification(quoteId);
+      console.info("[quote-email] Sent for request", quoteId);
+      return;
+    } catch (error) {
+      console.error("[quote-email] Failed:", error instanceof Error ? error.message : error);
+    }
+  }
 }

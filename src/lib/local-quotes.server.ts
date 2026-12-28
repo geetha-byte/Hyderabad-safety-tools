@@ -8,6 +8,7 @@ type QuoteProductRow = {
   price: string | number;
   sale_price: string | number | null;
   gst_rate: string | number;
+  price_on_request: boolean;
   track_variant_stock: boolean;
   track_variant_pricing: boolean;
 };
@@ -28,7 +29,7 @@ export async function createLocalQuote(input: QuoteInput) {
   const ids = [...new Set(input.items.map((item) => item.id))];
 
   const products = await localDb<QuoteProductRow[]>`
-    SELECT id, name, sku, price, sale_price, gst_rate,
+    SELECT id, name, sku, price, sale_price, gst_rate, price_on_request,
            track_variant_stock, track_variant_pricing
     FROM public.products
     WHERE id = ANY(${ids}::uuid[])
@@ -105,19 +106,20 @@ export async function createLocalQuote(input: QuoteInput) {
     }
 
     const variantKey = `${item.id}|${(item.colour ?? "").trim().toLowerCase()}|${(item.size ?? "").trim().toLowerCase()}`;
-    const selectedVariant = product.track_variant_pricing
-      ? variantMap.get(variantKey)
-      : undefined;
+    const selectedVariant = product.track_variant_pricing ? variantMap.get(variantKey) : undefined;
 
     if (product.track_variant_pricing && !selectedVariant) {
       throw new Error(`Please select a valid colour and size for ${product.name}.`);
     }
 
-    const unitPrice = Number(
+    const storedPrice = Number(
       product.track_variant_pricing
-        ? selectedVariant!.sale_price ?? selectedVariant!.price
-        : product.sale_price ?? product.price,
+        ? (selectedVariant!.sale_price ?? selectedVariant!.price)
+        : (product.sale_price ?? product.price),
     );
+    // Never send a hidden or missing price to the customer.
+    const needsPrice = product.price_on_request || storedPrice === 0;
+    const unitPrice = needsPrice ? 0 : storedPrice;
     const gstRate = Number(product.gst_rate);
 
     if (
@@ -141,6 +143,7 @@ export async function createLocalQuote(input: QuoteInput) {
       quantity: item.qty,
       size: item.size ?? "",
       colour: item.colour ?? "",
+      needsPrice,
       unitPrice: fromPaise(unitPricePaise),
       gstRate,
       subtotal: fromPaise(subtotalPaise),

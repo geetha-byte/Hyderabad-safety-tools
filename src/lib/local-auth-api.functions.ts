@@ -1,6 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import * as z from "zod";
-import { loginLocalUser, logoutLocalUser } from "./local-auth-service.server";
+import { getLocalUserRole, loginLocalUser, logoutLocalUser } from "./local-auth-service.server";
 import { getLocalSession } from "./local-auth.server";
 
 const loginSchema = z.object({ email: z.string().email(), password: z.string().min(1) });
@@ -23,5 +23,6 @@ export const localCurrentSession = createServerFn({ method: "GET" }).handler(asy
     id: session["user_id"],
     email: session["email"],
     fullName: session["full_name"],
+    role: await getLocalUserRole(session["user_id"]),
   };
 });

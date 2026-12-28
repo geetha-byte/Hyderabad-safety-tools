@@ -1,6 +1,6 @@
 import * as z from "zod";
 import { localDb } from "./local-db.server";
-import { requireLocalAdmin } from "./local-admin.server";
+import { requireLocalAdmin, requireLocalStaff } from "./local-admin.server";
 
 export type LocalCategory = {
   id: string;
@@ -46,7 +46,7 @@ export async function listLocalPublicCategories(): Promise<LocalCategory[]> {
 }
 
 export async function listLocalAdminCategories(): Promise<LocalCategory[]> {
-  await requireLocalAdmin();
+  await requireLocalStaff();
 
   return await localDb<LocalCategory[]>`
     SELECT id, slug, name, description, is_active
@@ -56,7 +56,7 @@ export async function listLocalAdminCategories(): Promise<LocalCategory[]> {
 }
 
 export async function createLocalCategory(input: unknown) {
-  await requireLocalAdmin();
+  await requireLocalStaff();
 
   const data = categoryInputSchema.parse(input);
   const slug = makeCategorySlug(data.name);
@@ -75,7 +75,7 @@ export async function createLocalCategory(input: unknown) {
 }
 
 export async function updateLocalCategory(input: unknown) {
-  await requireLocalAdmin();
+  await requireLocalStaff();
 
   const data = categoryUpdateSchema.parse(input);
 
@@ -96,7 +96,7 @@ export async function updateLocalCategory(input: unknown) {
   return result[0];
 }
 export async function setLocalCategoryStatus(input: unknown) {
-  await requireLocalAdmin();
+  await requireLocalStaff();
 
   const data = categoryStatusSchema.parse(input);
 

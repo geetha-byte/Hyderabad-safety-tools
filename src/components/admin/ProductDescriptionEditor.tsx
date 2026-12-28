@@ -34,7 +34,7 @@ const FontSize = Extension.create({
 type Props = {
   value: string;
   onChange: (value: string) => void;
-  onUploadImage: (file: File) => Promise<string>;
+  onUploadImage?: (file: File) => Promise<string>;
 };
 
 const buttonClass = "rounded border px-2 py-1.5 text-sm hover:bg-muted disabled:opacity-40";
@@ -87,7 +87,7 @@ export function ProductDescriptionEditor({ value, onChange, onUploadImage }: Pro
     if (!editor) return;
     const file = event.target.files?.[0];
     event.target.value = "";
-    if (!file) return;
+    if (!file || !onUploadImage) return;
 
     if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
       toast.error("Use JPG, PNG or WebP images only.");
@@ -293,9 +293,11 @@ export function ProductDescriptionEditor({ value, onChange, onUploadImage }: Pro
         <button type="button" className={buttonClass} onClick={insertSpecificationTemplate}>
           + Specification template
         </button>
-        <button type="button" className={buttonClass} onClick={() => fileInput.current?.click()}>
-          + Image
-        </button>
+        {onUploadImage && (
+          <button type="button" className={buttonClass} onClick={() => fileInput.current?.click()}>
+            + Image
+          </button>
+        )}
         <input
           ref={fileInput}
           type="file"
@@ -309,8 +311,8 @@ export function ProductDescriptionEditor({ value, onChange, onUploadImage }: Pro
         <EditorContent editor={editor} />
       </div>
       <p className="text-xs text-muted-foreground">
-        Select text before applying formatting. Images must be JPG, PNG or WebP and no larger than 5
-        MB.
+        Select text before applying formatting.
+        {onUploadImage && " Images must be JPG, PNG or WebP and no larger than 5 MB."}
       </p>
     </div>
   );

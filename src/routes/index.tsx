@@ -1,9 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   ArrowRight,
-  ChevronLeft,
-  ChevronRight,
   Grid2X2,
   ShieldCheck,
   MessageCircle,
@@ -20,11 +18,19 @@ import { categories } from "@/lib/catalog";
 import { ProductCard } from "@/components/site/ProductCard";
 import { categoryIcons } from "@/components/site/CategoryNav";
 import { Button } from "@/components/ui/button";
-import { useSuspenseQuery } from "@tanstack/react-query";
+import { queryOptions, useQuery, useSuspenseQuery } from "@tanstack/react-query";
 import { productsQueryOptions } from "@/lib/products";
+import { listLocalCategories } from "@/lib/local-categories.functions";
 import { WHATSAPP } from "@/lib/store";
 
+// Same list (and cache key) as the side menu: active categories from the admin.
+const storefrontCategoriesOptions = queryOptions({
+  queryKey: ["storefront-categories"],
+  queryFn: () => listLocalCategories(),
+});
+
 export const Route = createFileRoute("/")({
+  loader: ({ context }) => context.queryClient.prefetchQuery(storefrontCategoriesOptions),
   head: () => ({
     meta: [
       { title: "Safety Equipment & PPE Supplier in Hyderabad | Manoj Enterprises" },
@@ -69,7 +75,7 @@ export const Route = createFileRoute("/")({
 const banners = [
   {
     image: worker,
-    title: "Hyderabad Safety Tools",
+    title: "Manoj Enterprises",
     text: "Personal protection. Workplace safety. Everything you need.",
     cat: "ppe",
     position: "object-right",
@@ -215,9 +221,23 @@ const faqs = [
 
 function Home() {
   const { data: products } = useSuspenseQuery(productsQueryOptions);
+  const { data: storefrontCategories } = useQuery(storefrontCategoriesOptions);
+  // Keep the existing display order; newly added categories follow at the end.
+  const displayOrder = (slug: string) => {
+    const position = categories.findIndex((c) => c.slug === slug);
+    return position < 0 ? categories.length : position;
+  };
+  const cardCategories = [...(storefrontCategories ?? categories)].sort(
+    (a, b) => displayOrder(a.slug) - displayOrder(b.slug),
+  );
   const [slide, setSlide] = useState(0);
-  const banner = banners[slide] ?? banners[0];
-  if (!banner) return null;
+  const [paused, setPaused] = useState(false);
+  const touchX = useRef<number | null>(null);
+  useEffect(() => {
+    if (paused || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const timer = setTimeout(() => setSlide((slide + 1) % banners.length), 6000);
+    return () => clearTimeout(timer);
+  }, [slide, paused]);
 
   const groups = categories
     .map((category) => ({
@@ -228,147 +248,131 @@ function Home() {
 
   return (
     <div className="px-4 pb-10 pt-4 md:px-6">
-      {/* Homepage hero */}
+      {/* Homepage hero carousel */}
       <section
+        aria-roledescription="carousel"
         aria-label="Industrial safety equipment supplier in Hyderabad"
-        className="relative h-64 overflow-hidden rounded-lg bg-navy-deep text-navy-deep-foreground md:h-80"
+        className="relative overflow-hidden rounded-lg bg-navy-deep text-navy-deep-foreground"
+        onPointerEnter={(event) => event.pointerType === "mouse" && setPaused(true)}
+        onPointerLeave={() => setPaused(false)}
+        onFocus={(event) => event.target.matches(":focus-visible") && setPaused(true)}
+        onBlur={() => setPaused(false)}
+        onTouchStart={(event) => {
+          touchX.current = event.touches[0]?.clientX ?? null;
+        }}
+        onTouchEnd={(event) => {
+          const end = event.changedTouches[0]?.clientX;
+          if (touchX.current === null || end === undefined) return;
+          const moved = end - touchX.current;
+          touchX.current = null;
+          if (Math.abs(moved) > 50)
+            setSlide((slide + (moved < 0 ? 1 : banners.length - 1)) % banners.length);
+        }}
       >
-        <img
-          src={banner.image}
-          alt={banner.title}
-          className={`absolute inset-0 h-full w-full object-cover ${banner.position}`}
-        />
-        <div className="absolute inset-0 bg-navy-deep/45" />
-        <div className="absolute inset-y-0 left-0 w-full bg-navy-deep/65 md:w-3/4" />
-        <div className="relative flex h-full max-w-2xl flex-col justify-center px-6 py-6 md:px-10">
-          <p className="mb-2 text-xs font-semibold uppercase tracking-widest text-accent">
-            Manoj Enterprises · Hyderabad
-          </p>
-          <h1 className="text-2xl font-bold leading-tight md:text-4xl">
-            Industrial Safety Equipment &amp; PPE Supplier in Hyderabad
-          </h1>
-          <p className="mt-3 max-w-xl text-sm text-navy-deep-muted md:text-base">
-            Head-to-toe protection, fire safety, road safety and site tools for contractors,
-            factories and workshops.
-          </p>
-          <p className="mt-2 max-w-xl text-sm text-navy-deep-muted">
-            Based in Medipally, Hyderabad. Browse our catalogue, request a bulk quote or contact us
-            on WhatsApp. We deliver across India.
-          </p>
-          <div className="mt-5 flex flex-wrap gap-3">
-            <Button
-              asChild
-              className="rounded-md bg-accent text-accent-foreground hover:bg-accent/90"
+        <div
+          className="flex transition-transform duration-700 ease-in-out motion-reduce:transition-none"
+          style={{ transform: `translateX(-${slide * 100}%)` }}
+        >
+          {banners.map((item, index) => (
+            <div
+              key={item.title}
+              inert={index !== slide}
+              className="relative flex w-full shrink-0 items-center"
             >
-              <Link to="/quote">
-                Request a Bulk Quote <ArrowRight className="h-4 w-4" />
-              </Link>
-            </Button>
-            <Button
-              asChild
-              variant="outline"
-              className="rounded-md border-white/40 bg-white/10 text-white hover:bg-white/20"
-            >
-              <Link to="/shop">Browse Safety Products</Link>
-            </Button>
-          </div>
-          <a
-            href={WHATSAPP}
-            target="_blank"
-            rel="noreferrer"
-            className="mt-3 flex w-fit items-center gap-2 text-sm font-semibold text-white underline underline-offset-4 hover:text-accent"
-          >
-            <MessageCircle className="h-4 w-4" /> Chat on WhatsApp
-          </a>
+              <img
+                src={item.image}
+                alt=""
+                className={`absolute inset-0 h-full w-full object-cover ${item.position}`}
+              />
+              <div className="absolute inset-0 bg-navy-deep/60 md:bg-navy-deep/20" />
+              <div className="absolute inset-0 bg-gradient-to-r from-navy-deep via-navy-deep/80 to-navy-deep/10" />
+              <div className="relative max-w-2xl px-6 pb-14 pt-10 md:px-10 md:pb-16 md:pt-12">
+                {index === 0 ? (
+                  <>
+                    <p className="mb-2 text-xs font-semibold uppercase tracking-widest text-accent">
+                      Manoj Enterprises · Hyderabad
+                    </p>
+                    <h1 className="text-2xl font-bold leading-tight md:text-4xl">
+                      Industrial Safety Equipment &amp; PPE Supplier in Hyderabad
+                    </h1>
+                    <p className="mt-3 max-w-xl text-sm text-navy-deep-muted md:text-base">
+                      Head-to-toe protection, fire safety, road safety and site tools for
+                      contractors, factories and workshops.
+                    </p>
+                    <p className="mt-2 max-w-xl text-sm text-navy-deep-muted">
+                      Based in Medipally, Hyderabad. Browse our catalogue, request a bulk quote or
+                      contact us on WhatsApp. We deliver across India.
+                    </p>
+                    <div className="mt-5 flex flex-wrap gap-3">
+                      <Button
+                        asChild
+                        className="rounded-md bg-accent text-accent-foreground hover:bg-accent/90"
+                      >
+                        <Link to="/quote">
+                          Request a Bulk Quote <ArrowRight className="h-4 w-4" />
+                        </Link>
+                      </Button>
+                      <Button
+                        asChild
+                        variant="outline"
+                        className="rounded-md border-white/40 bg-white/10 text-white hover:bg-white/20"
+                      >
+                        <Link to="/shop">Browse Safety Products</Link>
+                      </Button>
+                    </div>
+                    <a
+                      href={WHATSAPP}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="mt-3 flex w-fit items-center gap-2 text-sm font-semibold text-white underline underline-offset-4 hover:text-accent"
+                    >
+                      <MessageCircle className="h-4 w-4" /> Chat on WhatsApp
+                    </a>
+                  </>
+                ) : (
+                  <>
+                    <p className="mb-2 text-xs font-semibold uppercase tracking-widest text-accent">
+                      Manoj Enterprises
+                    </p>
+                    <h2 className="text-2xl font-bold leading-tight md:text-4xl">{item.title}</h2>
+                    <p className="mt-3 max-w-xl text-sm text-navy-deep-muted md:text-base">
+                      {item.text}
+                    </p>
+                    <div className="mt-5 flex flex-wrap gap-3">
+                      <Button
+                        asChild
+                        className="rounded-md bg-accent text-accent-foreground hover:bg-accent/90"
+                      >
+                        <Link to="/shop" search={{ cat: item.cat }}>
+                          View Products <ArrowRight className="h-4 w-4" />
+                        </Link>
+                      </Button>
+                    </div>
+                  </>
+                )}
+              </div>
+            </div>
+          ))}
         </div>
-        <div className="absolute bottom-3 right-3 flex gap-2">
-          <Button
-            size="icon"
-            variant="outline"
-            aria-label="Previous banner"
-            onClick={() => setSlide((slide + banners.length - 1) % banners.length)}
-            className="h-8 w-8 rounded-md border-navy-deep-foreground/30 bg-navy-deep/80 text-navy-deep-foreground"
-          >
-            <ChevronLeft className="h-4 w-4" />
-          </Button>
-          <Button
-            size="icon"
-            variant="outline"
-            aria-label="Next banner"
-            onClick={() => setSlide((slide + 1) % banners.length)}
-            className="h-8 w-8 rounded-md border-navy-deep-foreground/30 bg-navy-deep/80 text-navy-deep-foreground"
-          >
-            <ChevronRight className="h-4 w-4" />
-          </Button>
+        <div className="absolute bottom-3 left-4 flex md:left-8">
+          {banners.map((item, index) => (
+            <button
+              key={item.title}
+              type="button"
+              aria-label={`Show slide ${index + 1} of ${banners.length}`}
+              aria-current={index === slide}
+              onClick={() => setSlide(index)}
+              className="p-2"
+            >
+              <span
+                className={`block h-2 rounded-full transition-all ${index === slide ? "w-6 bg-accent" : "w-2 bg-white/60"}`}
+              />
+            </button>
+          ))}
         </div>
       </section>
 
-      {/* About */}
-      <section
-        aria-labelledby="about-heading"
-        className="grid gap-4 border-b border-border py-8 md:grid-cols-[1.5fr_1fr] md:gap-10 md:py-10"
-      >
-        <div>
-          <p className="mb-2 text-xs font-semibold uppercase tracking-widest text-accent">
-            About Manoj Enterprises
-          </p>
-          <h2 id="about-heading" className="text-xl font-bold md:text-2xl">
-            Safety Equipment Supplier in Medipally, Hyderabad
-          </h2>
-          <p className="mt-3 text-sm leading-7 text-muted-foreground">
-            Manoj Enterprises is a safety equipment supplier based in Medipally, Hyderabad. Our
-            catalogue covers personal protective equipment such as helmets, safety shoes, gloves,
-            goggles and masks. It also includes fire safety products, road safety products, first
-            aid items, safety tapes and industrial tools.
-          </p>
-          <p className="mt-3 text-sm leading-7 text-muted-foreground">
-            Our range is suited to contractors, factory and workshop owners, warehouse and facility
-            teams, and purchase managers who need to equip several workers at once. Individual
-            purchases are also welcome.
-          </p>
-          <p className="mt-3 text-sm leading-7 text-muted-foreground">
-            Add products to your cart, use the enquiry option on a product page, or send your
-            product list and quantities through our Bulk Quote form. Website prices are shown
-            excluding GST, and some products are priced on request. We deliver across India.
-          </p>
-        </div>
-        <div className="flex flex-col justify-center gap-4 rounded-lg bg-secondary/60 p-5">
-          <div className="flex items-start gap-3">
-            <ShieldCheck className="mt-1 h-5 w-5 shrink-0 text-accent" />
-            <div>
-              <h3 className="font-semibold">Workplace protection</h3>
-              <p className="mt-1 text-sm text-muted-foreground">
-                Explore safety products for different workplace needs.
-              </p>
-            </div>
-          </div>
-          <div className="flex items-start gap-3">
-            <Truck className="mt-1 h-5 w-5 shrink-0 text-accent" />
-            <div>
-              <h3 className="font-semibold">Delivery across India</h3>
-              <p className="mt-1 text-sm text-muted-foreground">
-                Order online and check shipping charges at checkout.
-              </p>
-            </div>
-          </div>
-          <div className="flex items-start gap-3">
-            <MessageCircle className="mt-1 h-5 w-5 shrink-0 text-accent" />
-            <div>
-              <h3 className="font-semibold">Simple enquiries</h3>
-              <p className="mt-1 text-sm text-muted-foreground">
-                Contact us for product information and bulk quotations.
-              </p>
-            </div>
-          </div>
-          <Button asChild className="w-fit bg-accent text-accent-foreground hover:bg-accent/90">
-            <Link to="/quote">
-              Request a Quote <ArrowRight className="h-4 w-4" />
-            </Link>
-          </Button>
-        </div>
-      </section>
-
-      {/* Combined category cards: image, heading, SEO description and link */}
+      {/* Combined category cards: image and category name, whole card links to the category */}
       <section aria-labelledby="category-heading" className="py-8">
         <div className="mb-5">
           <p className="mb-1 text-xs font-semibold uppercase tracking-widest text-accent">
@@ -387,18 +391,20 @@ function Home() {
           </p>
         </div>
 
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {categories.map((category) => {
+        <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
+          {cardCategories.map((category) => {
             const product = products.find((p) => p.category === category.slug);
             const Icon = categoryIcons[category.slug] ?? ShieldCheck;
-            const title = categoryTitles[category.slug] ?? category.name;
+            const title = category.name;
 
             return (
-              <article
+              <Link
                 key={category.slug}
-                className="overflow-hidden rounded-lg border border-border bg-secondary/20"
+                to="/shop"
+                search={{ cat: category.slug }}
+                className="flex flex-col overflow-hidden rounded-lg border border-border bg-secondary/20 transition-colors hover:border-accent hover:text-accent"
               >
-                <div className="flex h-40 items-center justify-center bg-secondary/40 p-4">
+                <div className="flex h-32 items-center justify-center bg-secondary/40 p-3 sm:h-40 sm:p-4">
                   {product?.images[0] ? (
                     <img
                       src={product.images[0]}
@@ -410,20 +416,10 @@ function Home() {
                     <Icon className="h-16 w-16 text-primary" />
                   )}
                 </div>
-                <div className="p-4">
-                  <h3 className="font-bold">{title}</h3>
-                  <p className="mt-2 text-sm leading-6 text-muted-foreground">
-                    {categoryDescriptions[category.slug] ?? category.description}
-                  </p>
-                  <Link
-                    to="/shop"
-                    search={{ cat: category.slug }}
-                    className="mt-3 inline-flex items-center gap-1 text-sm font-semibold text-primary hover:text-accent"
-                  >
-                    Browse {title} <ArrowRight className="h-3 w-3" />
-                  </Link>
+                <div className="flex flex-1 items-center justify-center p-3 text-center sm:p-4">
+                  <h3 className="text-sm font-bold leading-snug sm:text-base">{title}</h3>
                 </div>
-              </article>
+              </Link>
             );
           })}
         </div>

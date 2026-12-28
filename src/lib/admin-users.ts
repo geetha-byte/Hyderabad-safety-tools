@@ -11,7 +11,7 @@ export const userRoleInput = z.object({
 export function assertRoleChange(
   actorId: string,
   target: { id: string; email?: string | undefined; verified: boolean },
-  role: "user" | "admin",
+  role: "user" | "editor" | "admin",
 ) {
   if (actorId === target.id) throw new Error("You cannot change your own role.");
   if (target.email?.toLowerCase() === "manojenterprisesinfo@gmail.com")

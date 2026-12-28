@@ -15,12 +15,12 @@ export const Route = createFileRoute("/auth")({
   }),
   head: () => ({
     meta: [
-      { title: "Admin Sign In – Hyderabad Safety Tools" },
+      { title: "Admin Sign In – Manoj Enterprises" },
       {
         name: "description",
-        content: "Secure sign in for the Hyderabad Safety Tools product manager.",
+        content: "Secure sign in for the Manoj Enterprises product manager.",
       },
-      { property: "og:title", content: "Admin Sign In – Hyderabad Safety Tools" },
+      { property: "og:title", content: "Admin Sign In – Manoj Enterprises" },
       { property: "og:description", content: "Secure store administration." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
@@ -77,7 +77,7 @@ function AuthPage() {
             <ShieldCheck className="h-7 w-7 text-accent-foreground" />
           </span>
           <p className="mt-5 text-xs font-bold uppercase tracking-[0.25em] text-accent">
-            Hyderabad Safety Tools
+            Manoj Enterprises
           </p>
           <h1 className="mt-2 text-3xl font-extrabold">Admin sign in</h1>
           <p className="mt-3 text-sm text-muted-foreground">
@@ -89,7 +89,7 @@ function AuthPage() {
           className="space-y-5 border border-border bg-card p-6 shadow-lift sm:p-8"
         >
           <div className="space-y-2">
-            <Label htmlFor="email">Admin email</Label>
+            <Label htmlFor="email">Email</Label>
             <Input
               id="email"
               type="email"
@@ -129,8 +129,7 @@ function AuthPage() {
             {loading ? "Signing in…" : "Sign in to product manager"}
           </Button>
           <p className="text-center text-xs leading-relaxed text-muted-foreground">
-            Only the approved store administrator can manage products. There is no public admin
-            registration.
+            Only approved staff can sign in. There is no public registration.
           </p>
         </form>
       </div>

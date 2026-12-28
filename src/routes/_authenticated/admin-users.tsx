@@ -1,141 +1,305 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
-import { useState } from "react";
+import { createFileRoute } from "@tanstack/react-router";
+import { useState, type FormEvent } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useServerFn } from "@tanstack/react-start";
-import { ArrowLeft, ChevronLeft, ChevronRight, LoaderCircle, Users } from "lucide-react";
+import { ChevronLeft, ChevronRight, LoaderCircle, UserPlus, Users } from "lucide-react";
 import { toast } from "sonner";
-import { listLocalAdminUsers, changeLocalUserRole } from "@/lib/local-admin-users.functions";
+import {
+  changeLocalUserRole,
+  deleteLocalUser,
+  inviteLocalUser,
+  listLocalAdminUsers,
+  sendLocalPasswordLink,
+  setLocalUserActive,
+} from "@/lib/local-admin-users.functions";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import {
   Select,
-  SelectTrigger,
-  SelectValue,
   SelectContent,
   SelectItem,
+  SelectTrigger,
+  SelectValue,
 } from "@/components/ui/select";
 import {
   AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
   AlertDialogContent,
-  AlertDialogHeader,
-  AlertDialogTitle,
   AlertDialogDescription,
   AlertDialogFooter,
-  AlertDialogCancel,
-  AlertDialogAction,
+  AlertDialogHeader,
+  AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+
 export const Route = createFileRoute("/_authenticated/admin-users")({
   head: () => ({
     meta: [
-      { title: "Users & Roles – Hyderabad Safety Tools" },
-      { name: "description", content: "Manage store user invitations and administrator access." },
-      { property: "og:title", content: "Users & Roles – Hyderabad Safety Tools" },
-      { property: "og:description", content: "Private store account management." },
-      { property: "og:type", content: "website" },
-      { name: "twitter:card", content: "summary" },
+      { title: "Users & Roles – Manoj Enterprises" },
+      { name: "description", content: "Manage store staff accounts and roles." },
       { name: "robots", content: "noindex,nofollow" },
     ],
   }),
   component: UsersPage,
 });
 
+const OWNER_EMAIL = "manojenterprisesinfo@gmail.com";
+const roleNames = { user: "No access", editor: "Product editor", admin: "Admin" } as const;
+const roleHelp = {
+  user: "They will not be able to manage anything.",
+  editor: "They can add and edit products and categories, but cannot delete them or manage users.",
+  admin: "They get full access, including deleting products and managing users.",
+} as const;
+type Role = keyof typeof roleNames;
+type Pending = {
+  title: string;
+  text: string;
+  label: string;
+  done: string;
+  run: () => Promise<unknown>;
+};
+
+const dateTime = (value: Date | string) =>
+  new Date(value).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" });
+
 function UsersPage() {
-  const list = useServerFn(listLocalAdminUsers);
-  const change = useServerFn(changeLocalUserRole);
   const client = useQueryClient();
   const [page, setPage] = useState(1);
+  const [busy, setBusy] = useState(false);
+  const [pending, setPending] = useState<Pending | null>(null);
+  const [adding, setAdding] = useState(false);
+  const [fullName, setFullName] = useState("");
+  const [email, setEmail] = useState("");
   const { data, error, isLoading } = useQuery({
     queryKey: ["admin-users", page],
-    queryFn: () => list({ data: { page } }),
+    queryFn: () => listLocalAdminUsers({ data: { page } }),
+    retry: false,
   });
-  const [busy, setBusy] = useState(false);
-  const [pending, setPending] = useState<{
-    userId: string;
-    email: string;
-    role: "user" | "admin";
-  } | null>(null);
-  async function saveRole() {
-    if (!pending) return;
+
+  async function perform(run: () => Promise<unknown>, done: string) {
     setBusy(true);
     try {
-      await change({ data: { userId: pending.userId, role: pending.role } });
-      toast.success("User role updated");
-      setPending(null);
+      await run();
+      toast.success(done);
       await client.invalidateQueries({ queryKey: ["admin-users"] });
+      return true;
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : "Could not update role");
+      toast.error(e instanceof Error ? e.message : "Something went wrong. Please try again.");
+      return false;
     } finally {
       setBusy(false);
     }
   }
+
+  async function invite(event: FormEvent) {
+    event.preventDefault();
+    const sent = await perform(
+      () => inviteLocalUser({ data: { email, fullName } }),
+      `Setup link sent to ${email}`,
+    );
+    if (!sent) return;
+    setFullName("");
+    setEmail("");
+    setAdding(false);
+  }
+
   return (
-    <div className="min-h-screen bg-background">
+    <div>
       <header className="border-b border-border bg-card">
         <div className="container-x flex flex-wrap items-center justify-between gap-4 py-5">
           <h1 className="flex items-center gap-3 text-2xl font-bold">
             <Users className="text-accent" />
             Users & roles
           </h1>
-          <Button variant="outline" asChild>
-            <Link to="/admin">
-              <ArrowLeft />
-              Products
-            </Link>
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            {data && (
+              <Button
+                onClick={() => setAdding(!adding)}
+                className="bg-accent text-accent-foreground hover:bg-accent/90"
+              >
+                <UserPlus />
+                Add user
+              </Button>
+            )}
+          </div>
         </div>
       </header>
-      <main className="container-x py-8">
-        {isLoading ? (
-          <div className="grid min-h-48 place-items-center">
-            <LoaderCircle className="animate-spin" />
-          </div>
-        ) : error ? (
+      <main className="container-x space-y-5 py-8">
+        {adding && (
+          <form
+            onSubmit={(event) => void invite(event)}
+            className="space-y-4 border border-border bg-card p-5"
+          >
+            <div>
+              <h2 className="font-bold">Add a product editor</h2>
+              <p className="mt-1 text-sm text-muted-foreground">
+                We email them a link to set their own password. {roleHelp.editor} To make someone an
+                admin, change their role after they have set their password.
+              </p>
+            </div>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div className="space-y-2">
+                <Label htmlFor="staff-name">Full name</Label>
+                <Input
+                  id="staff-name"
+                  required
+                  maxLength={120}
+                  autoComplete="off"
+                  value={fullName}
+                  onChange={(event) => setFullName(event.target.value)}
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="staff-email">Email</Label>
+                <Input
+                  id="staff-email"
+                  type="email"
+                  required
+                  autoComplete="off"
+                  value={email}
+                  onChange={(event) => setEmail(event.target.value)}
+                />
+              </div>
+            </div>
+            <div className="flex gap-2">
+              <Button type="submit" disabled={busy}>
+                {busy ? "Sending…" : "Send setup link"}
+              </Button>
+              <Button type="button" variant="outline" onClick={() => setAdding(false)}>
+                Cancel
+              </Button>
+            </div>
+          </form>
+        )}
+        {isLoading && (
+          <LoaderCircle className="animate-spin text-accent" aria-label="Loading users" />
+        )}
+        {error && (
           <p role="alert" className="text-destructive">
-            Admin access required. User accounts could not be loaded.
+            {error.message}
           </p>
-        ) : (
+        )}
+        {data && (
           <>
             <div className="divide-y divide-border border border-border bg-card">
-              {data?.users.map((user) => (
-                <div
-                  key={user.id}
-                  className="flex flex-wrap items-center justify-between gap-4 p-5"
-                >
-                  <div className="min-w-0">
-                    <p className="break-all font-semibold">{user.email}</p>
-                    <p className="mt-1 text-sm text-muted-foreground">
-                      {user.verified ? "Verified" : "Invitation pending"} ·{" "}
-                      {new Date(user.createdAt).toLocaleDateString()}
-                    </p>
-                  </div>
-                  <Select
-                    value={user.role}
-                    disabled={
-                      busy ||
-                      user.id === data.actorId ||
-                      user.email.toLowerCase() === "manojenterprisesinfo@gmail.com"
-                    }
-                    onValueChange={(role) => {
-                      if (role === "user" || role === "admin")
-                        setPending({ userId: user.id, email: user.email, role });
-                    }}
+              {data.users.map((user) => {
+                const isOwner = user.email.toLowerCase() === OWNER_EMAIL;
+                const locked = isOwner || user.id === data.actorId;
+                const status = !user.active
+                  ? "Deactivated"
+                  : user.verified
+                    ? "Active"
+                    : "Waiting for password setup";
+                return (
+                  <div
+                    key={user.id}
+                    className="flex flex-wrap items-center justify-between gap-4 p-5"
                   >
-                    <SelectTrigger aria-label={`Role for ${user.email}`} className="w-36">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="user">User</SelectItem>
-                      <SelectItem value="admin" disabled={!user.verified}>
-                        Admin
-                      </SelectItem>
-                    </SelectContent>
-                  </Select>
-                </div>
-              ))}
+                    <div className="min-w-0">
+                      <p className="break-all font-semibold">
+                        {user.fullName || user.email}
+                        {isOwner && <span className="ml-2 text-xs text-accent">Owner</span>}
+                      </p>
+                      {user.fullName && (
+                        <p className="break-all text-sm text-muted-foreground">{user.email}</p>
+                      )}
+                      <p className="mt-1 text-sm text-muted-foreground">
+                        {status} · Last sign-in:{" "}
+                        {user.lastSignInAt ? dateTime(user.lastSignInAt) : "not recorded yet"}
+                      </p>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Select
+                        value={user.role}
+                        disabled={busy || locked}
+                        onValueChange={(value) => {
+                          if (!(value in roleNames) || value === user.role) return;
+                          const role = value as Role;
+                          setPending({
+                            title: `Change role to ${roleNames[role]}?`,
+                            text: `${user.email}: ${roleHelp[role]}`,
+                            label: "Change role",
+                            done: "Role changed",
+                            run: () => changeLocalUserRole({ data: { userId: user.id, role } }),
+                          });
+                        }}
+                      >
+                        <SelectTrigger aria-label={`Role for ${user.email}`} className="w-40">
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="editor">{roleNames.editor}</SelectItem>
+                          <SelectItem value="admin" disabled={!user.verified}>
+                            {roleNames.admin}
+                          </SelectItem>
+                          <SelectItem value="user">{roleNames.user}</SelectItem>
+                        </SelectContent>
+                      </Select>
+                      <Button
+                        variant="outline"
+                        disabled={busy || !user.active}
+                        onClick={() =>
+                          setPending({
+                            title: user.verified
+                              ? "Send a password reset link?"
+                              : "Send the setup link again?",
+                            text: `We will email a new link to ${user.email}. It works once, for 24 hours. Older links stop working.`,
+                            label: "Send link",
+                            done: `Link sent to ${user.email}`,
+                            run: () => sendLocalPasswordLink({ data: { userId: user.id } }),
+                          })
+                        }
+                      >
+                        {user.verified ? "Reset password" : "Resend link"}
+                      </Button>
+                      {!locked && (
+                        <>
+                          <Button
+                            variant="outline"
+                            disabled={busy}
+                            onClick={() =>
+                              setPending({
+                                title: user.active
+                                  ? "Deactivate this user?"
+                                  : "Activate this user?",
+                                text: user.active
+                                  ? `${user.email} will be signed out and cannot sign in until you activate them again.`
+                                  : `${user.email} will be able to sign in again.`,
+                                label: user.active ? "Deactivate" : "Activate",
+                                done: user.active ? "User deactivated" : "User activated",
+                                run: () =>
+                                  setLocalUserActive({
+                                    data: { userId: user.id, active: !user.active },
+                                  }),
+                              })
+                            }
+                          >
+                            {user.active ? "Deactivate" : "Activate"}
+                          </Button>
+                          <Button
+                            variant="outline"
+                            className="text-destructive"
+                            disabled={busy}
+                            onClick={() =>
+                              setPending({
+                                title: "Delete this user?",
+                                text: `${user.email} will be removed permanently. Products they added stay in the store.`,
+                                label: "Delete user",
+                                done: "User deleted",
+                                run: () => deleteLocalUser({ data: { userId: user.id } }),
+                              })
+                            }
+                          >
+                            Delete
+                          </Button>
+                        </>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
             </div>
-            {!data?.users.length && (
-              <p className="py-8 text-center text-muted-foreground">No users found.</p>
-            )}
-            <div className="mt-5 flex items-center justify-end gap-4">
+            <div className="flex items-center justify-end gap-4">
               <Button
                 variant="outline"
                 size="icon"
@@ -150,7 +314,7 @@ function UsersPage() {
                 variant="outline"
                 size="icon"
                 aria-label="Next page"
-                disabled={!data?.hasNext}
+                disabled={!data.hasNext}
                 onClick={() => setPage(page + 1)}
               >
                 <ChevronRight />
@@ -159,23 +323,16 @@ function UsersPage() {
           </>
         )}
       </main>
-
       <AlertDialog
         open={pending !== null}
-        onOpenChange={(value) => {
-          if (!value && !busy) setPending(null);
+        onOpenChange={(open) => {
+          if (!open && !busy) setPending(null);
         }}
       >
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Change user role?</AlertDialogTitle>
-            <AlertDialogDescription>
-              {pending?.email} will become{" "}
-              {pending?.role === "admin"
-                ? "an admin with access to products, users and roles"
-                : "a regular user without admin access"}
-              .
-            </AlertDialogDescription>
+            <AlertDialogTitle>{pending?.title}</AlertDialogTitle>
+            <AlertDialogDescription>{pending?.text}</AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel disabled={busy}>Cancel</AlertDialogCancel>
@@ -183,10 +340,10 @@ function UsersPage() {
               disabled={busy}
               onClick={(event) => {
                 event.preventDefault();
-                void saveRole();
+                if (pending) void perform(pending.run, pending.done).then(() => setPending(null));
               }}
             >
-              {busy ? "Saving…" : "Save role"}
+              {busy ? "Please wait…" : pending?.label}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

@@ -3,7 +3,7 @@ import { assertRoleChange } from "./admin-users";
 
 type RoleChange = {
   userId: string;
-  role: "user" | "admin";
+  role: "user" | "editor" | "admin";
 };
 
 export async function changeUserRoleInDatabase(db: Sql, actorId: string, data: RoleChange) {
@@ -40,6 +40,7 @@ export async function changeUserRoleInDatabase(db: Sql, actorId: string, data: R
         VALUES (${data.userId}, 'admin')
         ON CONFLICT (user_id, role) DO NOTHING
       `;
+      await tx`DELETE FROM public.user_roles WHERE user_id = ${data.userId} AND role <> 'admin'`;
       return;
     }
 
@@ -57,8 +58,11 @@ export async function changeUserRoleInDatabase(db: Sql, actorId: string, data: R
 
     await tx`
       DELETE FROM public.user_roles
-      WHERE user_id = ${data.userId} AND role = 'admin'
+      WHERE user_id = ${data.userId}
     `;
+    if (data.role === "editor") {
+      await tx`INSERT INTO public.user_roles (user_id, role) VALUES (${data.userId}, 'editor')`;
+    }
   });
 
   return { success: true };

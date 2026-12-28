@@ -14,6 +14,8 @@ export const productInput = z
     gstRate: z.number().min(0).max(100).default(18),
     salePrice: z.number().nonnegative().max(100000000).nullable(),
     images: z.array(z.string().min(1)).min(1).max(8),
+    colourImages: z.record(z.string(), z.string().min(1)).optional(),
+    sizeImages: z.record(z.string(), z.string().min(1)).optional(),
     stock: z.number().int().nonnegative().max(100000000),
     sizes: z.array(z.string().trim().min(1).max(30)).max(30),
     material: z.string().trim().max(120),

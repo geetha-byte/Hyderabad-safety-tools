@@ -78,6 +78,7 @@ export async function loginLocalUser(email: string, password: string) {
   }
 
   await createLocalSession(user["id"]);
+  await localDb`UPDATE public.users SET last_sign_in_at = NOW() WHERE id = ${user["id"]}`;
 
   return {
     id: user["id"],
@@ -94,4 +95,13 @@ export async function isLocalUserAdmin(userId: string): Promise<boolean> {
   const roles =
     await localDb`SELECT 1 FROM public.user_roles WHERE user_id = ${userId} AND role = 'admin' LIMIT 1`;
   return roles.length > 0;
+}
+
+export type StaffRole = "user" | "editor" | "admin";
+
+export async function getLocalUserRole(userId: string): Promise<StaffRole> {
+  const rows = await localDb`SELECT role FROM public.user_roles WHERE user_id = ${userId}`;
+  const roles = rows.map((row) => row["role"]);
+  if (roles.includes("admin")) return "admin";
+  return roles.includes("editor") ? "editor" : "user";
 }

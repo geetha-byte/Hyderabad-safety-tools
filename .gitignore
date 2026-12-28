@@ -41,3 +41,7 @@ dist-ssr
 *.save
 *.audit-backup
 *.transaction-backup
+
+# Product photos live on the server only
+public/images/products/
+*.before-*

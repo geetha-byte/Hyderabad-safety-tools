@@ -1,3 +1,4 @@
+import { listLocalPublicCategories } from "./lib/local-categories.server";
 import { listLocalPublicProducts } from "./lib/local-products.server";
 import "./lib/error-capture";
 
@@ -89,26 +90,16 @@ async function serveSitemap(request: Request): Promise<Response | null> {
 
   const products = await listLocalPublicProducts();
 
-  const categorySlugs = [
-    "ppe",
-    "head-protection",
-    "eye-face",
-    "hand-protection",
-    "safety-shoes",
-    "respiratory",
-    "fire-safety",
-    "fall-protection",
-    "electrical-safety",
-    "road-safety",
-    "first-aid",
-    "industrial-tools",
-    "lifting",
-    "signs",
-  ];
+  // Active categories from the admin; skip empty ones so no blank pages are listed.
+  const usedCategories = new Set(products.map((product) => product.category));
+  const categorySlugs = (await listLocalPublicCategories())
+    .map((category) => category.slug)
+    .filter((slug) => usedCategories.has(slug));
 
   const urls = [
     "https://manojenterprises.shop/",
     "https://manojenterprises.shop/shop",
+    "https://manojenterprises.shop/about",
     ...categorySlugs.map(
       (slug) => `https://manojenterprises.shop/shop?cat=${encodeURIComponent(slug)}`,
     ),

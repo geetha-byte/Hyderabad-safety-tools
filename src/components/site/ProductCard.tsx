@@ -71,11 +71,6 @@ export function ProductCard({ p, list = false }: { p: Product; list?: boolean })
             <span className="text-sm text-muted-foreground line-through">{inr(p.price)}</span>
           )}
         </div>
-        <p
-          className={`text-xs font-medium ${p.priceOnRequest ? "text-muted-foreground" : p.stock > 0 ? "text-success" : "text-destructive"}`}
-        >
-          {p.priceOnRequest ? "Availability on enquiry" : p.stock > 0 ? "In stock" : "Out of stock"}
-        </p>
         <Button
           disabled={!p.priceOnRequest && p.stock === 0}
           onClick={() => {

@@ -24,7 +24,7 @@ export const Route = createFileRoute("/product/$slug")({
     return {
       meta: p
         ? [
-            { title: `${p.name} – Hyderabad Safety Tools` },
+            { title: `${p.name} – Manoj Enterprises` },
             { name: "description", content: description },
             { property: "og:title", content: p.name },
             { property: "og:description", content: description },
@@ -93,13 +93,14 @@ function ProductPage() {
     .filter((x) => x.category === p.category && x.id !== p.id)
     .concat(products.filter((x) => x.category !== p.category && x.id !== p.id))
     .slice(0, 4);
-  const selectedVariant = p.trackVariantStock || p.trackVariantPricing
-    ? p.variants?.find(
-        (variant) =>
-          variant.colour.toLowerCase() === (colour ?? "").toLowerCase() &&
-          variant.size.toLowerCase() === (size ?? "").toLowerCase(),
-      )
-    : undefined;
+  const selectedVariant =
+    p.trackVariantStock || p.trackVariantPricing
+      ? p.variants?.find(
+          (variant) =>
+            variant.colour.toLowerCase() === (colour ?? "").toLowerCase() &&
+            variant.size.toLowerCase() === (size ?? "").toLowerCase(),
+        )
+      : undefined;
   const availableStock = p.trackVariantStock ? (selectedVariant?.stock ?? 0) : p.stock;
   const out = availableStock === 0 || (Boolean(p.trackVariantPricing) && !selectedVariant);
   const displayedPrice = p.trackVariantPricing
@@ -145,9 +146,24 @@ function ProductPage() {
                   aria-pressed={imageIndex === index}
                   onClick={() => {
                     setImageIndex(index);
-                    const matchedColour = colours.find((c) =>
-                      image.toLowerCase().includes(c.toLowerCase()),
+
+                    const normalize = (value: string) =>
+                      value.trim().replace(/\\/g, "/").toLowerCase();
+
+                    const assignedEntry = Object.entries(p.colourImages ?? {}).find(
+                      ([assignedColour, assignedImage]) =>
+                        normalize(assignedImage) === normalize(image) &&
+                        colours.some(
+                          (c) => c.trim().toLowerCase() === assignedColour.trim().toLowerCase(),
+                        ),
                     );
+
+                    const matchedColour = assignedEntry
+                      ? colours.find(
+                          (c) => c.trim().toLowerCase() === assignedEntry[0].trim().toLowerCase(),
+                        )
+                      : colours.find((c) => normalize(image).includes(c.trim().toLowerCase()));
+
                     if (matchedColour) {
                       setColour(matchedColour);
                       setQty(1);
@@ -187,21 +203,14 @@ function ProductPage() {
                   : productPriceLabel(p)}
             </span>
             {!p.priceOnRequest && hasSalePrice && regularPrice != null && (
-              <span className="text-xl text-muted-foreground line-through">{inr(regularPrice)}</span>
+              <span className="text-xl text-muted-foreground line-through">
+                {inr(regularPrice)}
+              </span>
             )}
           </div>
           {!p.priceOnRequest && (
             <p className="text-xs text-muted-foreground">Prices shown exclude GST</p>
           )}
-          <p
-            className={`mt-3 font-semibold ${p.priceOnRequest ? "text-muted-foreground" : out ? "text-destructive" : "text-success"}`}
-          >
-            {p.priceOnRequest
-              ? "Availability on enquiry"
-              : out
-                ? "Out of stock"
-                : `In stock (${availableStock} available)`}
-          </p>
           <ProductDescription description={p.description} colour={colour} />
           {p.sizes && p.sizes.length > 0 && (
             <div className="mt-6">
@@ -216,6 +225,11 @@ function ProductPage() {
                     onClick={() => {
                       setSize(s);
                       setQty(1);
+                      const assignedImage = p.sizeImages?.[s] ?? p.colourImages?.[colour ?? ""];
+                      if (assignedImage) {
+                        const matchingImage = p.images.indexOf(assignedImage);
+                        if (matchingImage >= 0) setImageIndex(matchingImage);
+                      }
                     }}
                     className={`min-w-12 rounded-none border px-4 py-2 font-semibold ${size === s ? "border-accent bg-accent text-accent-foreground" : "border-border bg-card"}`}
                   >
@@ -238,10 +252,22 @@ function ProductPage() {
                     onClick={() => {
                       setColour(c);
                       setQty(1);
-                      const matchingImage = p.images.findIndex((image) =>
-                        image.toLowerCase().includes(c.toLowerCase()),
-                      );
-                      if (matchingImage >= 0) setImageIndex(matchingImage);
+                      const assignedImage = p.colourImages?.[c] ?? p.sizeImages?.[size ?? ""];
+                      if (assignedImage) {
+                        const normalize = (value: string) =>
+                          value.trim().replace(/\\/g, "/").toLowerCase();
+                        const matchingImage = p.images.findIndex(
+                          (image) => normalize(image) === normalize(assignedImage),
+                        );
+                        if (matchingImage >= 0) {
+                          setImageIndex(matchingImage);
+                        }
+                      } else {
+                        const matchingImage = p.images.findIndex((image) =>
+                          image.toLowerCase().includes(c.toLowerCase()),
+                        );
+                        if (matchingImage >= 0) setImageIndex(matchingImage);
+                      }
                     }}
                     className={`min-w-12 rounded-none border px-4 py-2 font-semibold ${colour === c ? "border-accent bg-accent text-accent-foreground" : "border-border bg-card"}`}
                   >
@@ -259,7 +285,9 @@ function ProductPage() {
               <Link
                 to="/quote"
                 search={{
-                  product: `${p.name}${size ? ` · Size ${size}` : ""}${colour ? ` · Colour ${colour}` : ""}`,
+                  product: p.slug,
+                  ...(size ? { size } : {}),
+                  ...(colour ? { colour } : {}),
                 }}
               >
                 <MessageCircle />
@@ -330,7 +358,7 @@ function ProductPage() {
             </a>
             <Link
               to="/quote"
-              search={{ product: p.name }}
+              search={{ product: p.slug, ...(size ? { size } : {}), ...(colour ? { colour } : {}) }}
               className="rounded-none border border-border bg-card px-4 py-2.5"
             >
               Request Bulk Quote

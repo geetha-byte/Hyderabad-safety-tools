@@ -5,6 +5,7 @@ type QuoteLine = {
   quantity: number;
   size: string;
   colour: string;
+  needsPrice?: boolean;
   unitPrice: number;
   gstRate: number;
   subtotal: number;
@@ -141,10 +142,14 @@ export async function downloadQuotePdf(quote: QuoteData) {
 
     doc.text(productLines, columns.product, y);
     doc.text(String(line.quantity), columns.quantity, y, { align: "right" });
-    doc.text(inr(line.unitPrice), columns.price, y, { align: "right" });
-    doc.text(`${line.gstRate}%`, columns.gstRate, y, { align: "right" });
-    doc.text(inr(line.gstAmount), columns.gstAmount, y, { align: "right" });
-    doc.text(inr(line.total), columns.total, y, { align: "right" });
+    doc.text(line.needsPrice ? "On request" : inr(line.unitPrice), columns.price, y, {
+      align: "right",
+    });
+    doc.text(line.needsPrice ? "-" : `${line.gstRate}%`, columns.gstRate, y, { align: "right" });
+    doc.text(line.needsPrice ? "-" : inr(line.gstAmount), columns.gstAmount, y, { align: "right" });
+    doc.text(line.needsPrice ? "On request" : inr(line.total), columns.total, y, {
+      align: "right",
+    });
 
     y += rowHeight;
     doc.setDrawColor(220);
@@ -158,23 +163,43 @@ export async function downloadQuotePdf(quote: QuoteData) {
     y = 20;
   }
 
-  doc.setFont("helvetica", "normal");
-  doc.setFontSize(10);
-  doc.text(`Subtotal: ${inr(quote.subtotal)}`, 195, y, {
-    align: "right",
-  });
+  const unpriced = quote.lines.filter((line) => line.needsPrice).length;
 
-  y += 8;
-  doc.text(`Total GST: ${inr(quote.gstAmount)}`, 195, y, {
-    align: "right",
-  });
+  if (unpriced === quote.lines.length) {
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(11);
+    doc.text("Prices will be confirmed by our team.", 195, y, { align: "right" });
+  } else {
+    doc.setFont("helvetica", "normal");
+    doc.setFontSize(10);
+    doc.text(`Subtotal: ${inr(quote.subtotal)}`, 195, y, {
+      align: "right",
+    });
 
-  y += 10;
-  doc.setFont("helvetica", "bold");
-  doc.setFontSize(12);
-  doc.text(`Grand Total: ${inr(quote.grandTotal)}`, 195, y, {
-    align: "right",
-  });
+    y += 8;
+    doc.text(`Total GST: ${inr(quote.gstAmount)}`, 195, y, {
+      align: "right",
+    });
+
+    y += 10;
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(12);
+    doc.text(`Grand Total: ${inr(quote.grandTotal)}`, 195, y, {
+      align: "right",
+    });
+
+    if (unpriced > 0) {
+      y += 8;
+      doc.setFont("helvetica", "normal");
+      doc.setFontSize(9);
+      doc.text(
+        'Items marked "On request" are not included in this total. Our team will confirm their prices.',
+        195,
+        y,
+        { align: "right" },
+      );
+    }
+  }
 
   doc.save(`Manoj-Enterprises-Quotation-${quote.downloadNumber}.pdf`);
 }
