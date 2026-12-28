@@ -124,11 +124,20 @@ function ProductPage() {
       </nav>
       <div className="grid gap-10 lg:grid-cols-2">
         <div className="min-w-0">
-          <div className="relative aspect-square overflow-hidden border border-border bg-product-surface">
+          {/* Hover zoom: the point under the mouse is the point that is enlarged. */}
+          <div
+            onMouseMove={(e) => {
+              const box = e.currentTarget.getBoundingClientRect();
+              const x = ((e.clientX - box.left) / box.width) * 100;
+              const y = ((e.clientY - box.top) / box.height) * 100;
+              e.currentTarget.style.setProperty("--zoom-at", `${x}% ${y}%`);
+            }}
+            className="group/photo relative aspect-square overflow-hidden border border-border bg-product-surface hover:cursor-zoom-in"
+          >
             <img
               src={p.images[imageIndex] ?? p.images[0]}
               alt={p.name}
-              className="h-full w-full object-contain mix-blend-multiply p-6 md:p-8"
+              className="h-full w-full origin-[var(--zoom-at,center)] object-contain mix-blend-multiply p-6 transition-transform duration-300 ease-out group-hover/photo:scale-200 motion-reduce:transition-none md:p-8"
             />
             {discountOf(p) > 0 && (
               <span className="absolute left-4 top-4 rounded-full bg-accent px-3 py-1 text-sm font-bold text-accent-foreground">

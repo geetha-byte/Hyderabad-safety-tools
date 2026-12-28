@@ -15,6 +15,7 @@ import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
 import { StoreProvider } from "@/lib/store";
 import { Header } from "@/components/site/Header";
+import { SmoothScroll } from "@/components/site/SmoothScroll";
 import { CategoryNav } from "@/components/site/CategoryNav";
 import { Footer, WhatsAppFab } from "@/components/site/Footer";
 import { Toaster } from "@/components/ui/sonner";
@@ -146,6 +147,7 @@ function RootComponent() {
           </main>
         ) : (
           <>
+            <SmoothScroll page={location.href} />
             <Header />
             <div className="mx-auto flex max-w-[1600px] items-start">
               {location.pathname !== "/shop" && (
