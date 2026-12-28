@@ -58,7 +58,7 @@ function SetupPage() {
         <h1 className="mb-6 text-3xl font-bold">{done ? "Password saved" : "Set your password"}</h1>
         {done ? (
           <Button asChild>
-            <Link to="/auth">Go to sign in</Link>
+            <Link to="/login">Go to login</Link>
           </Button>
         ) : !token ? (
           <p className="text-muted-foreground">

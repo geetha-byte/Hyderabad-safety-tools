@@ -189,6 +189,11 @@ function QuotesPage() {
                 ))}
               </ul>
             </details>
+            {quote.deliveryAddress && (
+              <p className="mt-3 whitespace-pre-line text-sm">
+                Deliver to: {quote.deliveryAddress}
+              </p>
+            )}
             {quote.notes && (
               <p className="mt-3 whitespace-pre-line text-sm text-muted-foreground">
                 Notes: {quote.notes}

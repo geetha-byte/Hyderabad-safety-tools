@@ -25,7 +25,7 @@ type QuoteVariantRow = {
 const toPaise = (amount: number) => Math.round(amount * 100);
 const fromPaise = (amount: number) => amount / 100;
 
-export async function createLocalQuote(input: QuoteInput) {
+export async function createLocalQuote(input: QuoteInput, userId: string | null = null) {
   const ids = [...new Set(input.items.map((item) => item.id))];
 
   const products = await localDb<QuoteProductRow[]>`
@@ -76,7 +76,7 @@ export async function createLocalQuote(input: QuoteInput) {
       throw new Error(`The selected colour and size are unavailable for ${product.name}.`);
     }
 
-    if (product.track_variant_stock) {
+    if (product.track_variant_stock && !product.price_on_request) {
       const available = Number(selectedVariant.stock);
       const previous = requestedVariantQuantities.get(key);
 
@@ -166,13 +166,15 @@ export async function createLocalQuote(input: QuoteInput) {
 
   const saved = await localDb<{ id: string; created_at: Date }[]>`
     INSERT INTO public.quote_requests (
-      customer_name, company_name, email, mobile, notes, items
+      customer_name, company_name, email, mobile, notes, delivery_address, user_id, items
     ) VALUES (
       ${input.customerName},
       ${input.companyName},
       ${input.email},
       ${input.mobile},
       ${input.notes},
+      ${input.deliveryAddress},
+      ${userId},
       ${JSON.stringify(snapshot)}::jsonb
     )
     RETURNING id, created_at

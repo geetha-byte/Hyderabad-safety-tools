@@ -127,7 +127,6 @@ export async function downloadQuotePdf(quote: QuoteData) {
   for (const line of quote.lines) {
     const productText = [
       line.name,
-      `SKU: ${line.sku}`,
       line.size ? `Size: ${line.size}` : "",
       line.colour ? `Colour: ${line.colour}` : "",
     ].filter(Boolean);

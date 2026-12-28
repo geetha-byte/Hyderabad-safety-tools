@@ -40,7 +40,7 @@ function AuthPage() {
 
   useEffect(() => {
     localCurrentSession().then((user) => {
-      if (user)
+      if (user && user.role !== "user")
         navigate({
           to: redirect && redirect.startsWith("/admin") ? redirect : "/admin",
           replace: true,

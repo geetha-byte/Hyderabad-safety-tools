@@ -24,6 +24,7 @@ function toQuote(row: Record<string, unknown>) {
     email: text("email"),
     mobile: text("mobile"),
     notes: text("notes"),
+    deliveryAddress: text("delivery_address"),
     status: text("status") as QuoteStatus,
     createdAt: new Date(row["created_at"] as Date).toISOString(),
     lines: lines.map((line) => ({

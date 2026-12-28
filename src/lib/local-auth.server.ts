@@ -5,6 +5,8 @@ import { localDb } from "./local-db.server";
 const SESSION_COOKIE = "shiva_session";
 const SESSION_DURATION_SECONDS = 12 * 60 * 60;
 const SESSION_IDLE_TIMEOUT_SECONDS = 30 * 60;
+// Customers stay signed in longer; the short limits above are for staff.
+const CUSTOMER_SESSION_SECONDS = 30 * 24 * 60 * 60;
 
 function hashToken(token: string): string {
   return createHash("sha256").update(token).digest("hex");
@@ -13,7 +15,12 @@ function hashToken(token: string): string {
 export async function createLocalSession(userId: string) {
   const token = randomBytes(32).toString("base64url");
   const tokenHash = hashToken(token);
-  const expiresAt = new Date(Date.now() + SESSION_DURATION_SECONDS * 1000);
+  const staff = await localDb`
+    SELECT 1 FROM public.user_roles
+    WHERE user_id = ${userId} AND role IN ('admin', 'editor') LIMIT 1
+  `;
+  const seconds = staff.length > 0 ? SESSION_DURATION_SECONDS : CUSTOMER_SESSION_SECONDS;
+  const expiresAt = new Date(Date.now() + seconds * 1000);
 
   await localDb`
     INSERT INTO public.sessions (user_id, token_hash, expires_at)
@@ -25,7 +32,7 @@ export async function createLocalSession(userId: string) {
     secure: process.env["NODE_ENV"] === "production",
     sameSite: "lax",
     path: "/",
-    maxAge: SESSION_DURATION_SECONDS,
+    maxAge: seconds,
   });
 
   return { expiresAt };
@@ -50,8 +57,16 @@ export async function getLocalSession() {
     JOIN public.users u ON u.id = s.user_id
     WHERE s.token_hash = ${tokenHash}
       AND s.expires_at > NOW()
-      AND s.created_at > NOW() - (${SESSION_DURATION_SECONDS} * INTERVAL '1 second')
-      AND s.last_activity_at > NOW() - (${SESSION_IDLE_TIMEOUT_SECONDS} * INTERVAL '1 second')
+      AND (
+        NOT EXISTS (
+          SELECT 1 FROM public.user_roles r
+          WHERE r.user_id = u.id AND r.role IN ('admin', 'editor')
+        )
+        OR (
+          s.created_at > NOW() - (${SESSION_DURATION_SECONDS} * INTERVAL '1 second')
+          AND s.last_activity_at > NOW() - (${SESSION_IDLE_TIMEOUT_SECONDS} * INTERVAL '1 second')
+        )
+      )
       AND u.is_active = TRUE
       AND u.email_verified = TRUE
     LIMIT 1

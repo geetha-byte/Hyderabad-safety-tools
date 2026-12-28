@@ -74,7 +74,7 @@ export function ProductCard({ p, list = false }: { p: Product; list?: boolean })
         <Button
           disabled={!p.priceOnRequest && p.stock === 0}
           onClick={() => {
-            if (hasOptions || p.priceOnRequest) {
+            if (hasOptions) {
               navigate({ to: "/product/$slug", params: { slug: p.slug } });
               return;
             }
@@ -84,7 +84,7 @@ export function ProductCard({ p, list = false }: { p: Product; list?: boolean })
           className="mt-2 inline-flex items-center justify-center gap-2 rounded-md bg-primary px-2 py-2.5 text-sm font-semibold text-primary-foreground transition hover:bg-accent disabled:cursor-not-allowed disabled:opacity-40"
         >
           <ShoppingCart className="hidden h-4 w-4 sm:block" />{" "}
-          {hasOptions ? "Choose options" : p.priceOnRequest ? "View product" : "Add to Cart"}
+          {hasOptions ? "Choose options" : "Add to Cart"}
         </Button>
       </div>
     </motion.div>

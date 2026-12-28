@@ -9,6 +9,7 @@ export const quoteInput = z.object({
     .trim()
     .regex(/^[6-9]\d{9}$/),
   notes: z.string().trim().max(2000).default(""),
+  deliveryAddress: z.string().trim().max(500).default(""),
   items: z
     .array(
       z.object({

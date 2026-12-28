@@ -51,7 +51,12 @@ export async function registerLocalUser(email: string, password: string, fullNam
   return users[0];
 }
 
-export async function loginLocalUser(email: string, password: string) {
+// Customers use /login and staff use /auth; each page only accepts its own accounts.
+export async function loginLocalUser(
+  email: string,
+  password: string,
+  area: "customer" | "staff" = "staff",
+) {
   const normalizedEmail = email.trim().toLowerCase();
 
   const users = await localDb`
@@ -75,6 +80,14 @@ export async function loginLocalUser(email: string, password: string) {
 
   if (!user["email_verified"]) {
     throw new Error("Please verify your email before logging in.");
+  }
+
+  const isStaff = (await getLocalUserRole(user["id"])) !== "user";
+  if (area === "customer" && isStaff) {
+    throw new Error("This is a staff account. Please use the staff sign-in page.");
+  }
+  if (area === "staff" && !isStaff) {
+    throw new Error("Invalid email or password.");
   }
 
   await createLocalSession(user["id"]);

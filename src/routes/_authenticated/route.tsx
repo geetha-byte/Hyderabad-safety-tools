@@ -13,6 +13,8 @@ export const Route = createFileRoute("/_authenticated")({
         search: { redirect: location.href },
       });
     }
+    // Customers have their own page and never see the admin.
+    if (user.role === "user") throw redirect({ to: "/account" });
   },
   component: () => (
     <AdminShell>

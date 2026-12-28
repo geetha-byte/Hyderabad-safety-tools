@@ -1,9 +1,10 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { MessageCircle, Minus, Plus } from "lucide-react";
+import { accountQueryOptions } from "@/lib/account";
 import { useStore } from "@/lib/store";
 import { cartLineKey } from "@/lib/product-options";
-import { useSuspenseQuery } from "@tanstack/react-query";
+import { useQuery, useSuspenseQuery } from "@tanstack/react-query";
 import { productsQueryOptions } from "@/lib/products";
 import { submitLocalQuote, createQuoteDownloadReference } from "@/lib/local-quotes.functions";
 import { downloadQuotePdf } from "@/lib/quote-pdf";
@@ -109,7 +110,7 @@ function QuantityBox({
 
 function Quote() {
   const { product, size, colour } = Route.useSearch();
-  const { cart, setQty } = useStore();
+  const { cart, setQty, add } = useStore();
   const [selectedQty, setSelectedQty] = useState(1);
   const { data: products } = useSuspenseQuery(productsQueryOptions);
 
@@ -119,7 +120,21 @@ function Quote() {
     email: "",
     mobile: "",
     notes: "",
+    address: "",
   });
+  const { data: account } = useQuery(accountQueryOptions);
+  // Fills in the saved details, but never over something already typed.
+  useEffect(() => {
+    if (!account) return;
+    setForm((current) => ({
+      ...current,
+      name: current.name || account.fullName,
+      company: current.company || account.companyName,
+      email: current.email || account.email,
+      mobile: current.mobile || account.mobile,
+      address: current.address || account.deliveryAddress,
+    }));
+  }, [account]);
 
   const [err, setErr] = useState("");
   const [saving, setSaving] = useState(false);
@@ -162,6 +177,15 @@ function Quote() {
     setSavedQuote("");
   }, [cart]);
 
+  const loggedOut = account === null;
+  // The chosen product goes into the cart, so logging in or registering never loses it.
+  function keepProducts() {
+    if (selectedItem && items.includes(selectedItem)) {
+      add(selectedItem.id, selectedItem.qty, selectedItem.size, selectedItem.colour);
+    }
+    localStorage.setItem("hst-quote-next", String(Date.now()));
+  }
+
   const set =
     (key: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) =>
       setForm((current) => ({ ...current, [key]: e.target.value }));
@@ -190,6 +214,7 @@ function Quote() {
           email: form.email,
           mobile: form.mobile,
           notes: form.notes,
+          deliveryAddress: form.address,
           items: items.map((item) => ({
             id: item.id,
             qty: item.qty,
@@ -231,7 +256,30 @@ function Quote() {
         onSubmit={send}
         className="container-x -mt-8 mb-20 grid max-w-3xl gap-5 rounded-none bg-card p-8 shadow-lift"
       >
-        <div className="grid gap-4 sm:grid-cols-2">
+        {loggedOut && (
+          <div className="border border-accent bg-accent/10 p-5">
+            <p className="font-bold">Log in to send your quote request</p>
+            <p className="mt-1 text-sm">Your products stay saved while you log in or register.</p>
+            <div className="mt-4 flex flex-wrap gap-3">
+              <Link
+                to="/login"
+                search={{ from: "/quote" }}
+                onClick={keepProducts}
+                className="bg-accent px-6 py-3 font-bold text-accent-foreground"
+              >
+                Log in
+              </Link>
+              <Link
+                to="/register"
+                onClick={keepProducts}
+                className="border border-border bg-card px-6 py-3 font-bold"
+              >
+                Create an account
+              </Link>
+            </div>
+          </div>
+        )}
+        <div hidden={loggedOut} className="grid gap-4 sm:grid-cols-2">
           <input
             required
             minLength={2}
@@ -284,7 +332,7 @@ function Quote() {
                 >
                   <div>
                     <p className="font-semibold">{item.name}</p>
-                    <p className="text-xs text-muted-foreground">SKU: {item.sku}</p>
+
                     {item.size && <p className="text-xs">Size: {item.size}</p>}
                     {item.colour && <p className="text-xs">Colour: {item.colour}</p>}
                   </div>
@@ -308,6 +356,19 @@ function Quote() {
         </div>
 
         <textarea
+          hidden={loggedOut}
+          aria-label="Delivery address (optional)"
+          placeholder="Delivery address (optional)"
+          rows={2}
+          maxLength={500}
+          autoComplete="street-address"
+          className="w-full rounded-none border border-input bg-card p-4 text-sm outline-none focus:border-accent"
+          value={form.address}
+          onChange={set("address")}
+        />
+
+        <textarea
+          hidden={loggedOut}
           placeholder="Additional requirements"
           rows={4}
           className="w-full rounded-none border border-input bg-card p-4 text-sm outline-none focus:border-accent"
@@ -329,6 +390,7 @@ function Quote() {
 
         <button
           type="submit"
+          hidden={loggedOut}
           disabled={saving || items.length === 0 || !!savedQuote}
           className="bg-accent-gradient flex items-center justify-center gap-2 rounded-none py-4 font-bold text-accent-foreground shadow-glow disabled:opacity-50"
         >

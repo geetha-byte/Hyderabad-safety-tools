@@ -7,24 +7,21 @@ const OWNER_EMAIL = "manojenterprisesinfo@gmail.com";
 const SETUP_URL = "https://manojenterprises.shop/auth/setup";
 const LINK_HOURS = 24;
 
-const hashToken = (token: string) => createHash("sha256").update(token).digest("hex");
+export const hashToken = (token: string) => createHash("sha256").update(token).digest("hex");
 
-async function sendSetupEmail(to: string, token: string, kind: "invite" | "reset") {
+export async function sendAccountEmail(mail: {
+  to: string;
+  subject: string;
+  intro: string;
+  action: string;
+  link: string;
+  outro: string;
+}) {
   const host = process.env["SMTP_HOST"];
   const user = process.env["SMTP_USER"];
   const pass = process.env["SMTP_PASS"];
   const from = process.env["SMTP_FROM"] || user;
   if (!host || !user || !pass || !from) throw new Error("SMTP configuration is incomplete.");
-
-  // The token sits after # so browsers never send it to servers or in referrers.
-  const link = `${SETUP_URL}#token=${token}`;
-  const intro =
-    kind === "invite"
-      ? "You have been invited to help manage the Manoj Enterprises online store."
-      : "A password reset was requested for your Manoj Enterprises staff account.";
-  const action = kind === "invite" ? "Set your password" : "Choose a new password";
-  const outro = `This link works once and expires in ${LINK_HOURS} hours. If you were not expecting this email, you can ignore it.`;
-
   await nodemailer
     .createTransport({
       host,
@@ -34,14 +31,31 @@ async function sendSetupEmail(to: string, token: string, kind: "invite" | "reset
     })
     .sendMail({
       from: `"Manoj Enterprises" <${from}>`,
-      to,
-      subject: kind === "invite" ? "Your Manoj Enterprises staff account" : "Reset your password",
-      text: `${intro}\n\n${action}: ${link}\n\n${outro}`,
-      html: `<p>${intro}</p><p><a href="${link}">${action}</a></p><p>${outro}</p>`,
+      to: mail.to,
+      subject: mail.subject,
+      text: `${mail.intro}\n\n${mail.action}: ${mail.link}\n\n${mail.outro}`,
+      html: `<p>${mail.intro}</p><p><a href="${mail.link}">${mail.action}</a></p><p>${mail.outro}</p>`,
     });
 }
 
-async function issueToken(userId: string) {
+export const LINK_NOTE = `This link works once and expires in ${LINK_HOURS} hours. If you were not expecting this email, you can ignore it.`;
+
+async function sendSetupEmail(to: string, token: string, kind: "invite" | "reset") {
+  await sendAccountEmail({
+    to,
+    subject: kind === "invite" ? "Your Manoj Enterprises staff account" : "Reset your password",
+    intro:
+      kind === "invite"
+        ? "You have been invited to help manage the Manoj Enterprises online store."
+        : "A password reset was requested for your Manoj Enterprises account.",
+    action: kind === "invite" ? "Set your password" : "Choose a new password",
+    // The token sits after # so browsers never send it to servers or in referrers.
+    link: `${SETUP_URL}#token=${token}`,
+    outro: LINK_NOTE,
+  });
+}
+
+export async function issueToken(userId: string) {
   const token = randomBytes(32).toString("hex");
   await localDb`DELETE FROM public.password_reset_tokens WHERE user_id = ${userId}`;
   await localDb`

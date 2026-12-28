@@ -8,6 +8,7 @@ export type Store = {
   setQty: (id: string, size: string | undefined, qty: number, colour?: string) => void;
   remove: (id: string, size?: string, colour?: string) => void;
   toggleWish: (id: string) => void;
+  clear: () => void;
   count: number;
 };
 

@@ -1,6 +1,7 @@
 import { Link, useNavigate, useLocation } from "@tanstack/react-router";
 import { useState } from "react";
 import {
+  User,
   Heart,
   Menu,
   MessageCircle,
@@ -11,7 +12,8 @@ import {
   X,
 } from "lucide-react";
 import { useStore, WHATSAPP } from "@/lib/store";
-import { useSuspenseQuery } from "@tanstack/react-query";
+import { useQuery, useSuspenseQuery } from "@tanstack/react-query";
+import { accountQueryOptions } from "@/lib/account";
 import { productsQueryOptions } from "@/lib/products";
 import { Button } from "@/components/ui/button";
 import { CategoryNav } from "@/components/site/CategoryNav";
@@ -89,6 +91,9 @@ function SearchBox() {
 
 export function Header() {
   const { count, wishlist } = useStore();
+  const { data: account } = useQuery(accountQueryOptions);
+  const staff = !!account && account.role !== "user";
+  const accountPage = !account ? "/login" : staff ? "/admin" : "/account";
   const [mobile, setMobile] = useState(false);
   const location = useLocation();
   return (
@@ -141,10 +146,30 @@ export function Header() {
           </Link>
         </Button>
         <div className="ml-auto flex shrink-0 gap-1 lg:ml-0">
-          <Button asChild variant="ghost" size="icon" className="text-accent lg:hidden" aria-label="Call us">
+          <Button
+            asChild
+            variant="ghost"
+            size="icon"
+            className="text-accent lg:hidden"
+            aria-label="Call us"
+          >
             <a href="tel:+918978433246">
               <Phone className="h-5 w-5" />
             </a>
+          </Button>
+          <Button
+            asChild
+            variant="ghost"
+            size="icon"
+            className="xl:w-auto xl:px-3"
+            aria-label={!account ? "Log in or register" : staff ? "Admin" : "My account"}
+          >
+            <Link to={accountPage}>
+              <User className="h-5 w-5" />
+              <span className="hidden xl:inline">
+                {!account ? "Log in" : staff ? "Admin" : "Account"}
+              </span>
+            </Link>
           </Button>
           <Button asChild variant="ghost" size="icon" className="relative" aria-label="Wishlist">
             <Link to="/wishlist">
@@ -187,6 +212,20 @@ export function Header() {
               <Link to="/about" onClick={() => setMobile(false)}>
                 About Us
               </Link>
+              {account ? (
+                <Link to={accountPage} onClick={() => setMobile(false)}>
+                  {staff ? "Admin" : "My Account"}
+                </Link>
+              ) : (
+                <>
+                  <Link to="/login" onClick={() => setMobile(false)}>
+                    Log in
+                  </Link>
+                  <Link to="/register" onClick={() => setMobile(false)}>
+                    Register
+                  </Link>
+                </>
+              )}
               <Link to="/quote" onClick={() => setMobile(false)} className="text-accent">
                 Bulk Quote
               </Link>

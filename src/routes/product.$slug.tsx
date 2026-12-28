@@ -6,7 +6,7 @@ import { useSuspenseQuery } from "@tanstack/react-query";
 import { categoryName, discountOf, inr, priceOf, productPriceLabel } from "@/lib/catalog";
 import { useStore, WHATSAPP } from "@/lib/store";
 import { Button } from "@/components/ui/button";
-import { colourOptions } from "@/lib/product-options";
+import { cartLineKey, colourOptions } from "@/lib/product-options";
 import { ProductCard } from "@/components/site/ProductCard";
 import { productsQueryOptions } from "@/lib/products";
 import { ProductDescription, descriptionToText } from "@/components/site/ProductDescription";
@@ -82,7 +82,7 @@ export const Route = createFileRoute("/product/$slug")({
 function ProductPage() {
   const p = Route.useLoaderData();
   const { data: products } = useSuspenseQuery(productsQueryOptions);
-  const { add, toggleWish, wishlist } = useStore();
+  const { add, toggleWish, wishlist, cart, setQty: setCartQty } = useStore();
   const nav = useNavigate();
   const [size, setSize] = useState(p.sizes?.[0]);
   const colours = colourOptions(p);
@@ -101,7 +101,12 @@ function ProductPage() {
             variant.size.toLowerCase() === (size ?? "").toLowerCase(),
         )
       : undefined;
-  const availableStock = p.trackVariantStock ? (selectedVariant?.stock ?? 0) : p.stock;
+  // "Price on request" products are confirmed by the team, so stock never blocks them.
+  const availableStock = p.priceOnRequest
+    ? 100000
+    : p.trackVariantStock
+      ? (selectedVariant?.stock ?? 0)
+      : p.stock;
   const out = availableStock === 0 || (Boolean(p.trackVariantPricing) && !selectedVariant);
   const displayedPrice = p.trackVariantPricing
     ? (selectedVariant?.salePrice ?? selectedVariant?.price ?? 0)
@@ -193,14 +198,11 @@ function ProductPage() {
         <div>
           <p className="text-sm font-bold uppercase tracking-wider text-accent">{p.brand}</p>
           <h1 className="mt-2 text-3xl font-extrabold leading-tight md:text-4xl">{p.name}</h1>
-          <p className="mt-2 text-sm text-muted-foreground">
-            SKU: {p.sku}{" "}
-            {p.isDemo && (
-              <>
-                · <span className="rounded bg-muted px-1.5">Demo product</span>
-              </>
-            )}
-          </p>
+          {p.isDemo && (
+            <p className="mt-2 text-sm text-muted-foreground">
+              <span className="rounded bg-muted px-1.5">Demo product</span>
+            </p>
+          )}
           <div className="mt-6 flex flex-wrap items-baseline gap-3">
             <span className="text-3xl font-extrabold">
               {p.priceOnRequest
@@ -286,67 +288,50 @@ function ProductPage() {
               </div>
             </div>
           )}
-          {p.priceOnRequest ? (
-            <Button
-              asChild
-              className="mt-6 w-full bg-accent text-accent-foreground hover:bg-accent/90"
-            >
-              <Link
-                to="/quote"
-                search={{
-                  product: p.slug,
-                  ...(size ? { size } : {}),
-                  ...(colour ? { colour } : {}),
-                }}
+          <div className="mt-6 flex flex-wrap items-center gap-3">
+            <div className="flex items-center rounded-none border border-border bg-card">
+              <button
+                aria-label="Decrease"
+                onClick={() => setQty(Math.max(1, qty - 1))}
+                className="p-3"
               >
-                <MessageCircle />
-                Request price
-              </Link>
-            </Button>
-          ) : (
-            <>
-              <div className="mt-6 flex flex-wrap items-center gap-3">
-                <div className="flex items-center rounded-none border border-border bg-card">
-                  <button
-                    aria-label="Decrease"
-                    onClick={() => setQty(Math.max(1, qty - 1))}
-                    className="p-3"
-                  >
-                    <Minus className="h-4 w-4" />
-                  </button>
-                  <span className="w-10 text-center font-bold">{qty}</span>
-                  <button
-                    aria-label="Increase"
-                    disabled={out || qty >= availableStock}
-                    onClick={() => setQty(Math.min(availableStock, qty + 1))}
-                    className="p-3 disabled:opacity-40"
-                  >
-                    <Plus className="h-4 w-4" />
-                  </button>
-                </div>
-                <button
-                  disabled={out || qty > availableStock}
-                  onClick={() => {
-                    add(p.id, qty, size, colour);
-                    toast.success("Added to cart");
-                  }}
-                  className="flex flex-1 items-center justify-center gap-2 rounded-none bg-primary px-6 py-3.5 font-bold text-primary-foreground hover:bg-accent disabled:opacity-40"
-                >
-                  <ShoppingCart className="h-5 w-5" /> Add to Cart
-                </button>
-                <button
-                  disabled={out || qty > availableStock}
-                  onClick={() => {
-                    add(p.id, qty, size, colour);
-                    nav({ to: "/cart" });
-                  }}
-                  className="bg-accent-gradient flex-1 rounded-none px-6 py-3.5 font-bold text-accent-foreground shadow-glow disabled:opacity-40"
-                >
-                  Buy Now
-                </button>
-              </div>
-            </>
-          )}
+                <Minus className="h-4 w-4" />
+              </button>
+              <span className="w-10 text-center font-bold">{qty}</span>
+              <button
+                aria-label="Increase"
+                disabled={out || qty >= availableStock}
+                onClick={() => setQty(Math.min(availableStock, qty + 1))}
+                className="p-3 disabled:opacity-40"
+              >
+                <Plus className="h-4 w-4" />
+              </button>
+            </div>
+            <button
+              disabled={out || qty > availableStock}
+              onClick={() => {
+                add(p.id, qty, size, colour);
+                toast.success("Added to cart");
+              }}
+              className="flex flex-1 items-center justify-center gap-2 rounded-none bg-primary px-6 py-3.5 font-bold text-primary-foreground hover:bg-accent disabled:opacity-40"
+            >
+              <ShoppingCart className="h-5 w-5" /> Add to Cart
+            </button>
+            <button
+              disabled={out || qty > availableStock}
+              onClick={() => {
+                // Already in the cart: use this quantity instead of adding it a second time.
+                const key = cartLineKey({ id: p.id, size, colour });
+                if (cart.some((line) => cartLineKey(line) === key))
+                  setCartQty(p.id, size, qty, colour);
+                else add(p.id, qty, size, colour);
+                nav({ to: p.priceOnRequest ? "/quote" : "/cart" });
+              }}
+              className="bg-accent-gradient flex-1 rounded-none px-6 py-3.5 font-bold text-accent-foreground shadow-glow disabled:opacity-40"
+            >
+              {p.priceOnRequest ? "Request price" : "Buy Now"}
+            </button>
+          </div>
           <div className="mt-4 flex flex-wrap gap-3 text-sm font-semibold">
             <button
               onClick={() => toggleWish(p.id)}

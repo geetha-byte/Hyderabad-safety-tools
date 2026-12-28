@@ -19,6 +19,7 @@ type QuoteRecord = {
   email: string;
   mobile: string;
   notes: string;
+  delivery_address: string;
   items: QuoteItems | string;
   created_at: Date;
 };
@@ -39,7 +40,7 @@ const escapeHtml = (value: unknown) =>
 export async function sendNewQuoteNotification(quoteId: string) {
   const [quote] = await localDb<QuoteRecord[]>`
     SELECT id, customer_name, company_name, email, mobile,
-           notes, items, created_at
+           notes, delivery_address, items, created_at
     FROM public.quote_requests
     WHERE id = ${quoteId}::uuid
   `;
@@ -86,6 +87,21 @@ export async function sendNewQuoteNotification(quoteId: string) {
         ? `${money(quoteItems.grandTotal)} (${unpriced} of ${quoteItems.lines.length} products need a price and are not included)`
         : money(quoteItems.grandTotal);
 
+  // The server clock is UTC; the store works in Indian time.
+  const sentAt = new Date(quote.created_at).toLocaleString("en-IN", {
+    dateStyle: "medium",
+    timeStyle: "short",
+    timeZone: "Asia/Kolkata",
+  });
+
+  // Shows who sent the request; the address stays ours, because mail services block fakes.
+  const senderName =
+    quote.customer_name
+      .replace(/[^\p{L}\p{M}\p{N} .'-]+/gu, " ")
+      .replace(/\s+/g, " ")
+      .trim()
+      .slice(0, 60) || "Customer";
+
   const productRows = quoteItems.lines
     .map(
       (line) => `
@@ -100,7 +116,7 @@ export async function sendNewQuoteNotification(quoteId: string) {
     .join("");
 
   await transporter.sendMail({
-    from: `"Manoj Enterprises" <${from}>`,
+    from: { name: `${senderName} (website)`, address: from },
     to: "manojenterprisesinfo@gmail.com",
     replyTo: quote.email,
     subject: `New quote request – ${quote.customer_name}`.replace(/[\r\n]+/g, " "),
@@ -112,6 +128,8 @@ export async function sendNewQuoteNotification(quoteId: string) {
       `Email: ${quote.email}`,
       `Mobile: ${quote.mobile}`,
       `Total: ${totalText}`,
+      `Delivery address: ${quote.delivery_address || "Not provided"}`,
+      `Date: ${sentAt}`,
       `Notes: ${quote.notes || "None"}`,
     ].join("\n"),
     html: `
@@ -122,7 +140,8 @@ export async function sendNewQuoteNotification(quoteId: string) {
       <p><strong>Company:</strong> ${escapeHtml(quote.company_name || "Not provided")}</p>
       <p><strong>Email:</strong> ${escapeHtml(quote.email)}</p>
       <p><strong>Mobile:</strong> ${escapeHtml(quote.mobile)}</p>
-      <p><strong>Date:</strong> ${escapeHtml(new Date(quote.created_at).toLocaleString("en-IN"))}</p>
+      <p><strong>Delivery address:</strong> ${escapeHtml(quote.delivery_address || "Not provided")}</p>
+      <p><strong>Date:</strong> ${escapeHtml(sentAt)}</p>
       <h3>Products</h3>
       <table border="1" cellpadding="8" cellspacing="0">
         <tr><th>Product</th><th>SKU</th><th>Quantity</th><th>Total</th></tr>
