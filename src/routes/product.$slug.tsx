@@ -39,34 +39,33 @@ export const Route = createFileRoute("/product/$slug")({
               : []),
           ]
         : [{ title: "Product unavailable" }, { name: "robots", content: "noindex" }],
-      scripts: p
-        ? [
-            {
-              type: "application/ld+json",
-              children: JSON.stringify({
-                "@context": "https://schema.org",
-                "@type": "Product",
-                name: p.name,
-                sku: p.sku,
-                brand: p.brand,
-                description,
-                ...(!p.priceOnRequest
-                  ? {
-                      offers: {
-                        "@type": "Offer",
-                        priceCurrency: "INR",
-                        price: priceOf(p),
-                        availability:
-                          p.stock > 0
-                            ? "https://schema.org/InStock"
-                            : "https://schema.org/OutOfStock",
-                      },
-                    }
-                  : {}),
-              }),
-            },
-          ]
-        : [],
+      // Google needs a real price (or reviews) in Product data, so
+      // "Price on request" products do not get it.
+      scripts:
+        p && !p.priceOnRequest && priceOf(p) > 0
+          ? [
+              {
+                type: "application/ld+json",
+                children: JSON.stringify({
+                  "@context": "https://schema.org",
+                  "@type": "Product",
+                  name: p.name,
+                  sku: p.sku,
+                  ...(p.brand ? { brand: { "@type": "Brand", name: p.brand } } : {}),
+                  image: p.images.map((src) => new URL(src, "https://manojenterprises.shop").href),
+                  description,
+                  offers: {
+                    "@type": "Offer",
+                    url: `https://manojenterprises.shop/product/${encodeURIComponent(p.slug)}`,
+                    priceCurrency: "INR",
+                    price: priceOf(p),
+                    availability:
+                      p.stock > 0 ? "https://schema.org/InStock" : "https://schema.org/OutOfStock",
+                  },
+                }),
+              },
+            ]
+          : [],
     };
   },
   notFoundComponent: () => (
