@@ -1,4 +1,5 @@
-import { Link, useNavigate, useLocation } from "@tanstack/react-router";
+import { logoUrl } from "@/lib/branding";
+import { Link, useNavigate, useLocation, useLoaderData } from "@tanstack/react-router";
 import { useState } from "react";
 import {
   User,
@@ -19,10 +20,11 @@ import { Button } from "@/components/ui/button";
 import { CategoryNav } from "@/components/site/CategoryNav";
 
 export function Logo() {
+  const { branding } = useLoaderData({ from: "__root__" });
   return (
     <Link to="/" className="flex shrink-0 items-center" aria-label="Manoj Enterprises home">
       <img
-        src="/images/manoj-enterprises-logo.png"
+        src={logoUrl(branding.logo)}
         alt="Manoj Enterprises"
         className="h-12 w-auto max-w-[190px] object-contain"
       />

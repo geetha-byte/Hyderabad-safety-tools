@@ -61,7 +61,10 @@ export async function downloadQuotePdf(quote: QuoteData) {
   const logo = await loadLogo();
 
   if (logo) {
-    doc.addImage(logo, "PNG", 15, 12, 35, 25);
+    // Fit any logo shape into the 35 x 25 mm space without stretching it.
+    const { width, height } = doc.getImageProperties(logo);
+    const scale = Math.min(35 / width, 25 / height);
+    doc.addImage(logo, "PNG", 15, 12, width * scale, height * scale);
   }
 
   doc.setFont("helvetica", "bold");

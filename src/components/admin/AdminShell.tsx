@@ -7,6 +7,7 @@ import {
   FileText,
   LayoutDashboard,
   LoaderCircle,
+  Image as ImageIcon,
   LogOut,
   Menu,
   Package,
@@ -23,6 +24,7 @@ const links = [
   { to: "/admin-products", label: "Products", icon: Package, adminOnly: false },
   { to: "/admin-categories", label: "Categories", icon: Tags, adminOnly: false },
   { to: "/admin-policies", label: "Policies", icon: FileText, adminOnly: true },
+  { to: "/admin-branding", label: "Logo & favicon", icon: ImageIcon, adminOnly: true },
   { to: "/admin-users", label: "Users & roles", icon: Users, adminOnly: true },
 ] as const;
 

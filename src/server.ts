@@ -4,6 +4,7 @@ import "./lib/error-capture";
 
 import { consumeLastCapturedError } from "./lib/error-capture";
 import { renderErrorPage } from "./lib/error-page";
+import { serveBranding } from "./lib/branding.server";
 import { serveSmallImage } from "./lib/small-image.server";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
@@ -32,6 +33,8 @@ const imageTypes: Record<string, string> = {
 };
 
 async function serveProductImage(request: Request): Promise<Response | null> {
+  const branding = await serveBranding(request);
+  if (branding) return branding;
   const small = await serveSmallImage(request);
   if (small) return small;
 

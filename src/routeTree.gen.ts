@@ -24,6 +24,7 @@ import { Route as ShopRouteImport } from './routes/shop'
 import { Route as VerifyEmailRouteImport } from './routes/verify-email'
 import { Route as WishlistRouteImport } from './routes/wishlist'
 import { Route as AuthenticatedAdminRouteImport } from './routes/_authenticated/admin'
+import { Route as AuthenticatedAdminBrandingRouteImport } from './routes/_authenticated/admin-branding'
 import { Route as AuthenticatedAdminCategoriesRouteImport } from './routes/_authenticated/admin-categories'
 import { Route as AuthenticatedAdminPoliciesRouteImport } from './routes/_authenticated/admin-policies'
 import { Route as AuthenticatedAdminProductsRouteImport } from './routes/_authenticated/admin-products'
@@ -106,6 +107,12 @@ const AuthenticatedAdminRoute = AuthenticatedAdminRouteImport.update({
   path: '/admin',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AuthenticatedAdminBrandingRoute =
+  AuthenticatedAdminBrandingRouteImport.update({
+    id: '/admin-branding',
+    path: '/admin-branding',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const AuthenticatedAdminCategoriesRoute =
   AuthenticatedAdminCategoriesRouteImport.update({
     id: '/admin-categories',
@@ -161,6 +168,7 @@ export interface FileRoutesByFullPath {
   '/verify-email': typeof VerifyEmailRoute
   '/wishlist': typeof WishlistRoute
   '/admin': typeof AuthenticatedAdminRoute
+  '/admin-branding': typeof AuthenticatedAdminBrandingRoute
   '/admin-categories': typeof AuthenticatedAdminCategoriesRoute
   '/admin-policies': typeof AuthenticatedAdminPoliciesRoute
   '/admin-products': typeof AuthenticatedAdminProductsRoute
@@ -184,6 +192,7 @@ export interface FileRoutesByTo {
   '/verify-email': typeof VerifyEmailRoute
   '/wishlist': typeof WishlistRoute
   '/admin': typeof AuthenticatedAdminRoute
+  '/admin-branding': typeof AuthenticatedAdminBrandingRoute
   '/admin-categories': typeof AuthenticatedAdminCategoriesRoute
   '/admin-policies': typeof AuthenticatedAdminPoliciesRoute
   '/admin-products': typeof AuthenticatedAdminProductsRoute
@@ -209,6 +218,7 @@ export interface FileRoutesById {
   '/verify-email': typeof VerifyEmailRoute
   '/wishlist': typeof WishlistRoute
   '/_authenticated/admin': typeof AuthenticatedAdminRoute
+  '/_authenticated/admin-branding': typeof AuthenticatedAdminBrandingRoute
   '/_authenticated/admin-categories': typeof AuthenticatedAdminCategoriesRoute
   '/_authenticated/admin-policies': typeof AuthenticatedAdminPoliciesRoute
   '/_authenticated/admin-products': typeof AuthenticatedAdminProductsRoute
@@ -234,6 +244,7 @@ export interface FileRouteTypes {
     | '/verify-email'
     | '/wishlist'
     | '/admin'
+    | '/admin-branding'
     | '/admin-categories'
     | '/admin-policies'
     | '/admin-products'
@@ -257,6 +268,7 @@ export interface FileRouteTypes {
     | '/verify-email'
     | '/wishlist'
     | '/admin'
+    | '/admin-branding'
     | '/admin-categories'
     | '/admin-policies'
     | '/admin-products'
@@ -281,6 +293,7 @@ export interface FileRouteTypes {
     | '/verify-email'
     | '/wishlist'
     | '/_authenticated/admin'
+    | '/_authenticated/admin-branding'
     | '/_authenticated/admin-categories'
     | '/_authenticated/admin-policies'
     | '/_authenticated/admin-products'
@@ -416,6 +429,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedAdminRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/admin-branding': {
+      id: '/_authenticated/admin-branding'
+      path: '/admin-branding'
+      fullPath: '/admin-branding'
+      preLoaderRoute: typeof AuthenticatedAdminBrandingRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/admin-categories': {
       id: '/_authenticated/admin-categories'
       path: '/admin-categories'
@@ -470,6 +490,7 @@ declare module '@tanstack/react-router' {
 
 interface AuthenticatedRouteRouteChildren {
   AuthenticatedAdminRoute: typeof AuthenticatedAdminRoute
+  AuthenticatedAdminBrandingRoute: typeof AuthenticatedAdminBrandingRoute
   AuthenticatedAdminCategoriesRoute: typeof AuthenticatedAdminCategoriesRoute
   AuthenticatedAdminPoliciesRoute: typeof AuthenticatedAdminPoliciesRoute
   AuthenticatedAdminProductsRoute: typeof AuthenticatedAdminProductsRoute
@@ -479,6 +500,7 @@ interface AuthenticatedRouteRouteChildren {
 
 const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedAdminRoute: AuthenticatedAdminRoute,
+  AuthenticatedAdminBrandingRoute: AuthenticatedAdminBrandingRoute,
   AuthenticatedAdminCategoriesRoute: AuthenticatedAdminCategoriesRoute,
   AuthenticatedAdminPoliciesRoute: AuthenticatedAdminPoliciesRoute,
   AuthenticatedAdminProductsRoute: AuthenticatedAdminProductsRoute,

@@ -1,3 +1,4 @@
+import { brandingQueryOptions, faviconUrl } from "@/lib/branding";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
   Outlet,
@@ -82,8 +83,14 @@ function ErrorComponent({ error, reset }: ErrorComponentProps) {
 }
 
 export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()({
-  loader: ({ context }) => context.queryClient.ensureQueryData(productsQueryOptions),
-  head: () => ({
+  loader: async ({ context }) => {
+    const [branding] = await Promise.all([
+      context.queryClient.ensureQueryData(brandingQueryOptions),
+      context.queryClient.ensureQueryData(productsQueryOptions),
+    ]);
+    return { branding };
+  },
+  head: ({ loaderData }) => ({
     meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
@@ -109,7 +116,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
         rel: "stylesheet",
         href: "https://fonts.googleapis.com/css2?family=Archivo:wght@300;400;500;600;700&display=swap",
       },
-      { rel: "icon", href: "/favicon.ico", type: "image/x-icon" },
+      { rel: "icon", href: faviconUrl(loaderData?.branding.favicon), type: "image/x-icon" },
     ],
   }),
   shellComponent: RootShell,

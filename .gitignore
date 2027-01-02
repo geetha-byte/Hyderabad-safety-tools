@@ -47,3 +47,5 @@ public/images/products/
 *.before-*
 # Small photo copies, made again when needed
 .image-cache/
+# Logo and favicon uploaded by the admin
+.branding/
