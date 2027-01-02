@@ -1,6 +1,6 @@
 import { smallImage } from "@/lib/small-image";
 import { Link } from "@tanstack/react-router";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { Edit, FileUp, LoaderCircle, PackagePlus, Trash2, Eye, EyeOff } from "lucide-react";
@@ -19,6 +19,8 @@ import {
 } from "@/lib/local-categories.functions";
 import { productPriceLabel, type Product } from "@/lib/catalog";
 import { localCurrentSession } from "@/lib/local-auth-api.functions";
+import { ProductPager } from "@/components/admin/ProductPager";
+import type { PageSize, ProductListSearch } from "@/lib/product-list";
 import { ProductForm } from "@/components/admin/ProductForm";
 import { CsvImport } from "@/components/admin/CsvImport";
 import { Button } from "@/components/ui/button";
@@ -35,9 +37,15 @@ import {
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
 
-type Props = { view: "products" | "categories"; initialStock?: string };
+type Props = {
+  view: "products" | "categories";
+  list?: ProductListSearch;
+  onListChange?: (change: ProductListSearch, options?: { replace?: boolean }) => void;
+};
 
-export function CatalogueManager({ view, initialStock = "all" }: Props) {
+const noFilters: ProductListSearch = {};
+
+export function CatalogueManager({ view, list = noFilters, onListChange }: Props) {
   const fetchProducts = useServerFn(listLocalAdminProducts);
   const createCategory = useServerFn(createLocalCategoryFn);
   const updateCategory = useServerFn(updateLocalCategoryFn);
@@ -80,13 +88,43 @@ export function CatalogueManager({ view, initialStock = "all" }: Props) {
   const [categoryName, setCategoryName] = useState("");
   const [categoryDescription, setCategoryDescription] = useState("");
   const [categorySaving, setCategorySaving] = useState(false);
-  const [productSearch, setProductSearch] = useState("");
-  const [categoryFilter, setCategoryFilter] = useState("all");
-  const [stockFilter, setStockFilter] = useState(initialStock);
-  const [productSort, setProductSort] = useState<"recently-edited" | "recently-added">(
-    "recently-added",
+  const categoryFilter = list.cat ?? "all";
+  const stockFilter = list.stock ?? "all";
+  const statusFilter = list.status ?? "all";
+  const draftCount = (products ?? []).filter((product) => !product.isPublished).length;
+  const publishedCount = (products ?? []).length - draftCount;
+  const productSort = list.sort ?? "recently-added";
+  const pageSize: PageSize = list.size ?? 50;
+  const listTop = useRef<HTMLDivElement>(null);
+
+  // Typing filters at once; the page address follows after a short pause.
+  const [productSearch, setProductSearch] = useState(list.q ?? "");
+  const searchTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const stopSearchTimer = () => {
+    if (searchTimer.current === null) return false;
+    clearTimeout(searchTimer.current);
+    searchTimer.current = null;
+    return true;
+  };
+  useEffect(() => {
+    if (searchTimer.current === null) setProductSearch(list.q ?? "");
+  }, [list.q]);
+  useEffect(
+    () => () => {
+      if (searchTimer.current !== null) clearTimeout(searchTimer.current);
+    },
+    [],
   );
-  const [productPage, setProductPage] = useState(1);
+  const changeSearch = (value: string) => {
+    setProductSearch(value);
+    stopSearchTimer();
+    searchTimer.current = setTimeout(() => {
+      searchTimer.current = null;
+      onListChange?.({ q: value || undefined, page: undefined }, { replace: true });
+    }, 300);
+  };
+  const changeList = (change: ProductListSearch) =>
+    onListChange?.(stopSearchTimer() ? { q: productSearch || undefined, ...change } : change);
   const filteredProducts = (products ?? [])
     .filter((product) => {
       const search = productSearch.trim().toLowerCase();
@@ -105,7 +143,10 @@ export function CatalogueManager({ view, initialStock = "all" }: Props) {
         stockFilter === "all" ||
         (stockFilter === "in-stock" ? product.stock > 0 : product.stock <= 0);
 
-      return matchesSearch && matchesCategory && matchesStock;
+      const matchesStatus =
+        statusFilter === "all" || (statusFilter === "published") === Boolean(product.isPublished);
+
+      return matchesSearch && matchesCategory && matchesStock && matchesStatus;
     })
     .sort((a, b) => {
       const dateA =
@@ -118,15 +159,28 @@ export function CatalogueManager({ view, initialStock = "all" }: Props) {
         ).getTime() || 0;
       return dateB - dateA;
     });
-  const pageSize = 10;
   const totalPages = Math.ceil(filteredProducts.length / pageSize);
-  const currentPage = Math.min(productPage, totalPages || 1);
+  const currentPage = Math.min(list.page ?? 1, totalPages || 1);
   const paginatedProducts = filteredProducts.slice(
     (currentPage - 1) * pageSize,
     currentPage * pageSize,
   );
   const firstProduct = filteredProducts.length === 0 ? 0 : (currentPage - 1) * pageSize + 1;
   const lastProduct = Math.min(currentPage * pageSize, filteredProducts.length);
+  const pager = {
+    first: firstProduct,
+    last: lastProduct,
+    total: filteredProducts.length,
+    page: currentPage,
+    totalPages,
+    size: pageSize,
+    onPage: (page: number) => changeList({ page: page > 1 ? page : undefined }),
+    // Stay on the page that holds the first row now on screen.
+    onSize: (size: PageSize) => {
+      const page = Math.floor((firstProduct - 1) / size) + 1;
+      changeList({ size: size === 50 ? undefined : size, page: page > 1 ? page : undefined });
+    },
+  };
 
   async function confirmDelete(id: string) {
     setDeleting(true);
@@ -361,24 +415,23 @@ export function CatalogueManager({ view, initialStock = "all" }: Props) {
             )}
             {view === "products" && (
               <>
-                <div className="mt-6 grid gap-3 md:grid-cols-4">
+                <div className="mt-6 grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
                   <input
                     type="search"
                     value={productSearch}
-                    onChange={(event) => {
-                      setProductSearch(event.target.value);
-                      setProductPage(1);
-                    }}
+                    onChange={(event) => changeSearch(event.target.value)}
                     placeholder="Search name, SKU or brand..."
                     className="w-full border border-border bg-card px-4 py-3 text-sm"
                   />
 
                   <select
                     value={categoryFilter}
-                    onChange={(event) => {
-                      setCategoryFilter(event.target.value);
-                      setProductPage(1);
-                    }}
+                    onChange={(event) =>
+                      changeList({
+                        cat: event.target.value === "all" ? undefined : event.target.value,
+                        page: undefined,
+                      })
+                    }
                     className="w-full border border-border bg-card px-4 py-3 text-sm"
                   >
                     <option value="all">All categories</option>
@@ -390,10 +443,30 @@ export function CatalogueManager({ view, initialStock = "all" }: Props) {
                   </select>
 
                   <select
+                    value={statusFilter}
+                    onChange={(event) => {
+                      const value = event.target.value;
+                      changeList({
+                        status: value === "published" || value === "draft" ? value : undefined,
+                        page: undefined,
+                      });
+                    }}
+                    className="w-full border border-border bg-card px-4 py-3 text-sm"
+                    aria-label="Filter by status"
+                  >
+                    <option value="all">Published and drafts</option>
+                    <option value="published">Published ({publishedCount})</option>
+                    <option value="draft">Drafts ({draftCount})</option>
+                  </select>
+
+                  <select
                     value={stockFilter}
                     onChange={(event) => {
-                      setStockFilter(event.target.value);
-                      setProductPage(1);
+                      const value = event.target.value;
+                      changeList({
+                        stock: value === "in-stock" || value === "out-of-stock" ? value : undefined,
+                        page: undefined,
+                      });
                     }}
                     className="w-full border border-border bg-card px-4 py-3 text-sm"
                   >
@@ -404,10 +477,13 @@ export function CatalogueManager({ view, initialStock = "all" }: Props) {
 
                   <select
                     value={productSort}
-                    onChange={(event) => {
-                      setProductSort(event.target.value as "recently-edited" | "recently-added");
-                      setProductPage(1);
-                    }}
+                    onChange={(event) =>
+                      changeList({
+                        sort:
+                          event.target.value === "recently-edited" ? "recently-edited" : undefined,
+                        page: undefined,
+                      })
+                    }
                     className="w-full border border-border bg-card px-4 py-3 text-sm"
                     aria-label="Sort products"
                   >
@@ -415,7 +491,11 @@ export function CatalogueManager({ view, initialStock = "all" }: Props) {
                     <option value="recently-edited">Recently Edited</option>
                   </select>
                 </div>
-                <div className="mt-6 overflow-hidden border border-border bg-card">
+                <div
+                  ref={listTop}
+                  className="mt-6 scroll-mt-24 overflow-hidden border border-border bg-card"
+                >
+                  {filteredProducts.length > 0 && <ProductPager {...pager} className="border-b" />}
                   <div className="hidden grid-cols-[80px_1fr_140px_100px_110px] gap-4 border-b border-border px-5 py-3 text-xs font-bold uppercase tracking-wider text-muted-foreground md:grid">
                     <span>Photo</span>
                     <span>Product</span>
@@ -534,44 +614,20 @@ export function CatalogueManager({ view, initialStock = "all" }: Props) {
                   </div>
                   {filteredProducts.length === 0 && (
                     <p className="p-12 text-center text-muted-foreground">
-                      No products yet. Add your first product to show it on the storefront.
+                      {products?.length
+                        ? "No products match your search and filters."
+                        : "No products yet. Add your first product to show it on the storefront."}
                     </p>
                   )}
                   {filteredProducts.length > 0 && (
-                    <div className="flex flex-col gap-4 border-t border-border p-4 sm:flex-row sm:items-center sm:justify-between">
-                      <p className="text-sm text-muted-foreground">
-                        Showing {firstProduct}–{lastProduct} of {filteredProducts.length} products
-                      </p>
-                      <div className="flex flex-wrap items-center gap-2">
-                        <button
-                          type="button"
-                          disabled={currentPage === 1}
-                          onClick={() => setProductPage(currentPage - 1)}
-                          className="border border-border px-3 py-2 text-sm disabled:cursor-not-allowed disabled:opacity-40"
-                        >
-                          Previous
-                        </button>
-                        {Array.from({ length: totalPages }, (_, index) => index + 1).map((page) => (
-                          <button
-                            key={page}
-                            type="button"
-                            aria-current={currentPage === page ? "page" : undefined}
-                            onClick={() => setProductPage(page)}
-                            className={`min-w-9 border px-3 py-2 text-sm ${currentPage === page ? "border-primary bg-primary text-primary-foreground" : "border-border hover:bg-muted"}`}
-                          >
-                            {page}
-                          </button>
-                        ))}
-                        <button
-                          type="button"
-                          disabled={currentPage === totalPages}
-                          onClick={() => setProductPage(currentPage + 1)}
-                          className="border border-border px-3 py-2 text-sm disabled:cursor-not-allowed disabled:opacity-40"
-                        >
-                          Next
-                        </button>
-                      </div>
-                    </div>
+                    <ProductPager
+                      {...pager}
+                      className="border-t"
+                      onPage={(page) => {
+                        pager.onPage(page);
+                        listTop.current?.scrollIntoView({ block: "start" });
+                      }}
+                    />
                   )}
                 </div>
               </>

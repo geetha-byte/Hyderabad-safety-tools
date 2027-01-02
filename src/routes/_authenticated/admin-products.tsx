@@ -1,10 +1,9 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { parseProductListSearch } from "@/lib/product-list";
 import { CatalogueManager } from "@/components/admin/CatalogueManager";
 
 export const Route = createFileRoute("/_authenticated/admin-products")({
-  validateSearch: (s: Record<string, unknown>): { stock?: "out-of-stock" | undefined } => ({
-    stock: s["stock"] === "out-of-stock" ? "out-of-stock" : undefined,
-  }),
+  validateSearch: parseProductListSearch,
   head: () => ({
     meta: [
       { title: "Products – Manoj Enterprises Admin" },
@@ -12,7 +11,20 @@ export const Route = createFileRoute("/_authenticated/admin-products")({
     ],
   }),
   component: function ProductsPage() {
-    const { stock = "all" } = Route.useSearch();
-    return <CatalogueManager key={stock} view="products" initialStock={stock} />;
+    const list = Route.useSearch();
+    const navigate = Route.useNavigate();
+    return (
+      <CatalogueManager
+        view="products"
+        list={list}
+        onListChange={(change, options) =>
+          void navigate({
+            search: (previous) => ({ ...previous, ...change }),
+            replace: options?.replace ?? false,
+            resetScroll: false,
+          })
+        }
+      />
+    );
   },
 });
